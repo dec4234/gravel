@@ -51,6 +51,7 @@ public final class GravelMcpServer {
 	private final BridgeClient bridge;
 	private final MinecraftLauncher launcher;
 	private final LogScanner logs;
+	private final WorldFiles worldFiles;
 
 	public static void main(String[] args) throws Exception {
 		// Stdout is the protocol channel. Keep a handle to it and send all other output to stderr.
@@ -75,6 +76,7 @@ public final class GravelMcpServer {
 		this.bridge = new BridgeClient(port);
 		this.launcher = new MinecraftLauncher(projectDir, bridge);
 		this.logs = new LogScanner(launcher::runDir, launcher.logFile());
+		this.worldFiles = new WorldFiles(launcher::runDir);
 		registerTools();
 	}
 
@@ -958,6 +960,151 @@ public final class GravelMcpServer {
 							Schema.optBool(args, "from_start", false),
 							Schema.optInt(args, "max_lines_per_entry", 30)));
 				}));
+
+		addWorldFilesTool();
+	}
+
+	/** world_files: reads world saves from disk (NBT, JSON, region files), also when the game is stopped. */
+	private void addWorldFilesTool() {
+		add(new Tool("world_files",
+				"Read the files of a singleplayer world save from disk, to develop and debug what a mod saves. Works "
+						+ "when the game is stopped or crashed. Actions: list (default): with no world, all worlds "
+						+ "(name, version, dimensions); with world, its files as a tree (path for a sub folder). "
+						+ "read: one file by path, such as level.dat, players/data/<uuid>.dat, "
+						+ "data/minecraft/game_rules.dat or a mod's saved data. NBT shows as SNBT; JSON and text as "
+						+ "they are. chunk: one saved chunk from the region files, by block x and z (or chunk_x and "
+						+ "chunk_z) and dimension. kind region (blocks, default), entities or poi. By default it gives "
+						+ "a summary (block counts per section, block entities, structures, entities); summary=false, "
+						+ "nbt_path or find give the NBT. With y, it gives the block state, biome and block entity at "
+						+ "x y z. region: the region files of a dimension, or with x and z (or region_x and "
+						+ "region_z) the saved chunks in one region file. For NBT: nbt_path selects a part, for "
+						+ "example Data.GameRules, Inventory[0], sections[Y=4] or block_entities[id=minecraft:chest]; "
+						+ "find lists the keys and values that have a text, with their paths. A running game writes "
+						+ "to disk only when it saves: set save=true to run /save-all flush first.",
+				Schema.object()
+						.prop("action", "string", "list (default), read, chunk or region.")
+						.prop("world", "string", "Save folder name, or a full path to a world folder. Default: the "
+								+ "open singleplayer world. list with no world lists the worlds.")
+						.prop("path", "string", "read: the file, relative to the world folder. list: a sub folder.")
+						.prop("depth", "integer", "list: folder levels to show. Default 3.")
+						.prop("dimension", "string", "chunk, region: overworld (default), the_nether, the_end, or a "
+								+ "mod dimension id such as mymod:sky.")
+						.prop("kind", "string", "chunk, region: region (blocks, default), entities or poi.")
+						.prop("x", "integer", "chunk, region: block X.")
+						.prop("y", "integer", "chunk: block Y. With x and z, gives the block at that position.")
+						.prop("z", "integer", "chunk, region: block Z.")
+						.prop("chunk_x", "integer", "chunk, region: chunk X, instead of x.")
+						.prop("chunk_z", "integer", "chunk, region: chunk Z, instead of z.")
+						.prop("region_x", "integer", "region: region X, instead of x.")
+						.prop("region_z", "integer", "region: region Z, instead of z.")
+						.prop("summary", "boolean", "chunk: a summary, not the NBT. Default true.")
+						.prop("nbt_path", "string", "read, chunk: show only this part of the NBT. Optional.")
+						.prop("find", "string", "read, chunk: list the keys and values with this text (ignores "
+								+ "case), with their paths, not the NBT. Optional.")
+						.prop("max_depth", "integer", "NBT levels to show. Deeper compounds and lists show only "
+								+ "their size. Default 8.")
+						.prop("max_items", "integer", "List elements to show. Default 50.")
+						.prop("max_array", "integer", "Byte, int and long array elements to show. Default 16.")
+						.prop("max_chars", "integer", "Cut the answer at this length. Default 30000.")
+						.prop("limit", "integer", "region: chunks to list. Default 100.")
+						.prop("save", "boolean", "If the game runs a singleplayer world, run /save-all flush first, "
+								+ "so the files are up to date. Default false.")
+						.build(),
+				this::worldFiles));
+	}
+
+	private String worldFiles(JsonObject args) throws Exception {
+		String action = action(args, "list");
+		String saved = Schema.optBool(args, "save", false) ? saveWorld() + "\n" : "";
+		String world = Schema.optString(args, "world");
+		if (world == null || world.isBlank()) {
+			if (action.equals("list") && !has(args, "path")) {
+				return saved + worldFiles.listWorlds();
+			}
+			world = openWorld();
+		}
+		WorldFiles.View view = new WorldFiles.View(
+				Schema.optString(args, "nbt_path"),
+				Schema.optString(args, "find"),
+				new Nbt.Limits(Schema.optInt(args, "max_depth", 8), Schema.optInt(args, "max_items", 50),
+						Schema.optInt(args, "max_array", 16), true),
+				Schema.optInt(args, "max_chars", 30_000));
+		String dimension = Schema.optString(args, "dimension");
+		String kind = Schema.optString(args, "kind");
+		return saved + switch (action) {
+			case "list" -> worldFiles.listFiles(world, Schema.optString(args, "path"), Schema.optInt(args, "depth", 3), 400);
+			case "read" -> worldFiles.readFile(world, Schema.optString(args, "path"), view);
+			case "chunk" -> {
+				Integer chunkX = coordinate(args, "chunk_x", "x", 16);
+				Integer chunkZ = coordinate(args, "chunk_z", "z", 16);
+				if (chunkX == null || chunkZ == null) {
+					throw new IllegalArgumentException("chunk needs x and z (block) or chunk_x and chunk_z.");
+				}
+				Integer y = has(args, "y") ? args.get("y").getAsInt() : null;
+				if (y != null && !(has(args, "x") && has(args, "z"))) {
+					throw new IllegalArgumentException("y needs block x and z too.");
+				}
+				yield worldFiles.chunk(world, new WorldFiles.ChunkQuery(dimension, kind, chunkX, chunkZ,
+						has(args, "x") ? args.get("x").getAsInt() : null, y,
+						has(args, "z") ? args.get("z").getAsInt() : null,
+						Schema.optBool(args, "summary", true)), view);
+			}
+			case "region" -> {
+				Integer rx = has(args, "region_x") ? Integer.valueOf(args.get("region_x").getAsInt())
+						: has(args, "chunk_x") ? Math.floorDiv(args.get("chunk_x").getAsInt(), 32)
+						: has(args, "x") ? Math.floorDiv(args.get("x").getAsInt(), 512) : null;
+				Integer rz = has(args, "region_z") ? Integer.valueOf(args.get("region_z").getAsInt())
+						: has(args, "chunk_z") ? Math.floorDiv(args.get("chunk_z").getAsInt(), 32)
+						: has(args, "z") ? Math.floorDiv(args.get("z").getAsInt(), 512) : null;
+				yield worldFiles.region(world, dimension, kind, rx, rz, Schema.optInt(args, "limit", 100));
+			}
+			default -> throw unknownAction(action, "list, read, chunk or region");
+		};
+	}
+
+	/** A chunk coordinate from its own argument, or from a block coordinate. */
+	private static Integer coordinate(JsonObject args, String chunkKey, String blockKey, int blocksPerChunk) {
+		if (has(args, chunkKey)) {
+			return args.get(chunkKey).getAsInt();
+		}
+		return has(args, blockKey) ? Math.floorDiv(args.get(blockKey).getAsInt(), blocksPerChunk) : null;
+	}
+
+	/** The save folder name of the open singleplayer world. */
+	private String openWorld() {
+		String world = null;
+		if (bridge.isUp()) {
+			try {
+				JsonElement w = bridge.action("status", null).get("world");
+				world = w == null || w.isJsonNull() ? null : w.getAsString();
+			} catch (Exception ignored) {
+				// The worlds list in the error below is enough.
+			}
+		}
+		if (world == null) {
+			throw new IllegalArgumentException("Give world: no singleplayer world is open. Use action=list with no "
+					+ "world to see the worlds.");
+		}
+		return world;
+	}
+
+	/** Runs /save-all flush in the open singleplayer world, so the files on disk are up to date. */
+	private String saveWorld() throws Exception {
+		if (!bridge.isUp()) {
+			return "Not saved: the game is not running, so the files are as the game left them.";
+		}
+		JsonElement w = bridge.action("status", null).get("world");
+		if (w == null || w.isJsonNull()) {
+			return "Not saved: no singleplayer world is open.";
+		}
+		JsonObject wait = new JsonObject();
+		wait.addProperty("wait_ms", 10_000);
+		wait.addProperty("wait_for", "Saved the game");
+		JsonObject reply = JsonParser.parseString(sendChat("/save-all flush", wait)).getAsJsonObject();
+		boolean ok = reply.has("replyFound") && reply.get("replyFound").getAsBoolean();
+		return ok ? "Saved world '" + w.getAsString() + "' with /save-all flush."
+				: "Ran /save-all flush in '" + w.getAsString() + "', but saw no \"Saved the game\" reply (cheats "
+						+ "may be off). Replies: " + reply.get("replies");
 	}
 
 	/** Tools that use the Baritone mod. Without Baritone in run/mods they give an error that says so. */

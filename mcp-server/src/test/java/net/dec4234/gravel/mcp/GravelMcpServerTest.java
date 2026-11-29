@@ -153,7 +153,36 @@ class GravelMcpServerTest {
 				"packets", "lookup_registry", "screenshot", "press_key",
 				"screen_input", "look", "move", "jump", "attack", "use", "reload_resources", "reload_chunks", "path_to",
 				"path_status", "path_cancel", "mine", "follow", "attack_entity", "baritone_command", "baritone_settings",
-				"minecraft_launch_log", "list_minecraft_logs", "scan_minecraft_log"), names);
+				"minecraft_launch_log", "list_minecraft_logs", "scan_minecraft_log", "world_files"), names);
+	}
+
+	@Test
+	void worldFilesListsWorldsAndNeedsWorldWhenGameIsDown() throws Exception {
+		Path world = project.resolve("run/saves/mytest");
+		Files.createDirectories(world);
+		Files.write(world.resolve("level.dat"), WorldFilesTest.gzip(WorldFilesTest.nbt(
+				WorldFilesTest.compound("Data", WorldFilesTest.compound("LevelName", "My Test")))));
+		GravelMcpServer s = server(FakeBridge.unusedPort());
+
+		s.handle(toolCall(1, "world_files", null));
+		JsonObject reply = sink.next();
+		assertFalse(toolIsError(reply));
+		assertTrue(toolText(reply).contains("\"levelName\": \"My Test\""), toolText(reply));
+
+		JsonObject args = new JsonObject();
+		args.addProperty("action", "read");
+		args.addProperty("path", "level.dat");
+		s.handle(toolCall(2, "world_files", args));
+		reply = sink.next();
+		assertTrue(toolIsError(reply));
+		assertTrue(toolText(reply).contains("Give world"), toolText(reply));
+
+		args.addProperty("world", "mytest");
+		args.addProperty("nbt_path", "Data.LevelName");
+		s.handle(toolCall(3, "world_files", args));
+		reply = sink.next();
+		assertFalse(toolIsError(reply), toolText(reply));
+		assertTrue(toolText(reply).endsWith("\"My Test\""), toolText(reply));
 	}
 
 	@Test

@@ -71,6 +71,7 @@ Tools:
 | `minecraft_launch_log` | Last lines of the launch log |
 | `list_minecraft_logs` | Lists the client logs (`latest.log`, `debug.log`, old `.log.gz` files), crash reports and the launch log |
 | `scan_minecraft_log` | Searches a log by text or regex, level, thread, logger and time, with context and stack traces. `since_line` gets only new entries. `summary: true` counts levels and groups the warnings, errors and exceptions. Works when the game is stopped or crashed |
+| `world_files` | Reads world saves from disk, also when the game is stopped. `list`: the worlds, or the files of a `world`. `read`: a file by `path` (`level.dat`, player data, a mod's saved data) as SNBT, JSON or text. `chunk`: a saved chunk by `x`,`z` and `dimension`, `kind` region, entities or poi, as a summary (blocks per section, block entities, structures) or NBT; with `y`, the block, biome and block entity at that position. `region`: region files and their saved chunks. `nbt_path` (`Data.GameRules`, `sections[Y=4]`) and `find` narrow the NBT. `save: true` runs `/save-all flush` first |
 
 To add an action: register it in `BuiltinActions` (use `registerAsync` if the result comes later, as for
 `screenshot`), then add a tool in `GravelMcpServer.registerTools()`
