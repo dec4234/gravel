@@ -1,5 +1,6 @@
 package net.dec4234.gravel.client.bridge;
 
+import net.dec4234.gravel.client.compat.Compat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.dec4234.gravel.client.mixin.AbstractContainerScreenInvoker;
@@ -58,10 +59,10 @@ public final class InventoryActions {
 			throw new IllegalArgumentException("Hotbar slot must be 0-" + (Inventory.getSelectionSize() - 1) + ", got " + slot);
 		}
 		// Same as pressing a number key. The game sends the new slot to the server on its next tick.
-		player.getInventory().setSelectedSlot(slot);
+		Compat.setSelectedSlot(player.getInventory(), slot);
 		JsonObject o = new JsonObject();
 		o.addProperty("selectedSlot", slot);
-		o.add("item", stackJson(player.getInventory().getSelectedItem()));
+		o.add("item", stackJson(Compat.selectedItem(player.getInventory())));
 		return o;
 	}
 
@@ -73,12 +74,12 @@ public final class InventoryActions {
 		} else {
 			mc.getTutorial().onOpenInventory();
 			// In creative mode, InventoryScreen opens the creative inventory instead.
-			mc.gui.setScreen(new InventoryScreen(player));
+			Compat.setScreen(mc, new InventoryScreen(player));
 		}
-		showCreativeInventoryTab(mc.gui.screen());
+		showCreativeInventoryTab(Compat.screen(mc));
 
 		JsonObject o = new JsonObject();
-		Screen screen = mc.gui.screen();
+		Screen screen = Compat.screen(mc);
 		o.addProperty("screen", screen == null ? null : screen.getClass().getSimpleName());
 		o.addProperty("creative", screen instanceof CreativeModeInventoryScreen);
 		return o;
@@ -90,7 +91,7 @@ public final class InventoryActions {
 		boolean components = params.has("include_components") && params.get("include_components").getAsBoolean();
 		boolean tooltip = params.has("include_tooltip") && params.get("include_tooltip").getAsBoolean();
 
-		Screen screen = mc.gui.screen();
+		Screen screen = Compat.screen(mc);
 		AbstractContainerMenu menu;
 		if (screen instanceof AbstractContainerScreen<?> containerScreen) {
 			showCreativeInventoryTab(screen);
@@ -105,7 +106,7 @@ public final class InventoryActions {
 		o.addProperty("menu", menu.getClass().getSimpleName());
 		o.addProperty("containerOpen", screen instanceof AbstractContainerScreen<?>);
 		o.addProperty("slotCount", menu.slots.size());
-		o.addProperty("selectedHotbarSlot", player.getInventory().getSelectedSlot());
+		o.addProperty("selectedHotbarSlot", Compat.selectedSlot(player.getInventory()));
 		o.add("carried", stackJson(mc, menu.getCarried(), components, tooltip));
 		JsonArray slots = new JsonArray();
 		// Use the list position, not Slot.index: the creative inventory's slot copies do not set their index.
@@ -237,7 +238,7 @@ public final class InventoryActions {
 	}
 
 	private static AbstractContainerScreen<?> requireContainerScreen(Minecraft mc) {
-		if (!(mc.gui.screen() instanceof AbstractContainerScreen<?> screen)) {
+		if (!(Compat.screen(mc) instanceof AbstractContainerScreen<?> screen)) {
 			throw new IllegalStateException("No inventory or container screen is open. Use screen with action open and name inventory first.");
 		}
 		showCreativeInventoryTab(screen);

@@ -1,5 +1,6 @@
 package net.dec4234.gravel.client.bridge;
 
+import net.dec4234.gravel.client.compat.Compat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.dec4234.gravel.client.mixin.MinecraftInvoker;
@@ -43,7 +44,7 @@ public final class InteractActions {
 
 	/** Read by MinecraftMixin each tick: true makes the game continue to break the target block. */
 	public static boolean attackHeld(Minecraft mc) {
-		return attackHolding && mc.gui.screen() == null;
+		return attackHolding && Compat.screen(mc) == null;
 	}
 
 	// ---------------------------------------------------------------- attack
@@ -203,7 +204,7 @@ public final class InteractActions {
 		if (mc.player != player) {
 			return "left_world";
 		}
-		if (mc.gui.screen() != null) {
+		if (Compat.screen(mc) != null) {
 			return "screen_opened";
 		}
 		return elapsedMs >= limitMs ? "time" : null;
@@ -214,7 +215,7 @@ public final class InteractActions {
 		if (now != null) {
 			result.add("targetAfter", SurroundingsActions.lookTarget(mc, now));
 		}
-		Screen screen = mc.gui.screen();
+		Screen screen = Compat.screen(mc);
 		result.addProperty("screen", screen == null ? null : screen.getClass().getSimpleName());
 		return result;
 	}

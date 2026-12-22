@@ -1,5 +1,6 @@
 package net.dec4234.gravel.gametest;
 
+import net.dec4234.gravel.client.compat.Compat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -164,7 +165,7 @@ public class BridgeClientGameTest implements FabricClientGameTest {
 		params.addProperty("slot", 3);
 		JsonObject result = action(context, "select_hotbar_slot", params);
 		checkEquals(3, result.get("selectedSlot").getAsInt(), "selected slot");
-		context.runOnClient(mc -> checkEquals(3, mc.player.getInventory().getSelectedSlot(), "player selected slot"));
+		context.runOnClient(mc -> checkEquals(3, Compat.selectedSlot(mc.player.getInventory()), "player selected slot"));
 
 		params.addProperty("slot", 9);
 		checkEquals(500, post(context, "/action/select_hotbar_slot", params).status(), "slot 9 is not a hotbar slot");
@@ -485,7 +486,7 @@ public class BridgeClientGameTest implements FabricClientGameTest {
 			if (WorldActions.lastError() != null) {
 				throw new AssertionError("World error: " + WorldActions.lastError());
 			}
-			Screen screen = mc.gui.screen();
+			Screen screen = Compat.screen(mc);
 			String screenName = screen == null ? "" : screen.getClass().getSimpleName();
 			boolean loading = screenName.equals("LevelLoadingScreen") || screenName.equals("ReceivingLevelScreen");
 			return mc.player != null && mc.level != null && !loading && WORLD.equals(WorldActions.currentWorld(mc));

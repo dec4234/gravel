@@ -1,5 +1,6 @@
 package net.dec4234.gravel.client.bridge;
 
+import net.dec4234.gravel.client.compat.Compat;
 import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.PauseScreen;
@@ -26,30 +27,33 @@ public final class ScreenActions {
 	}
 
 	private static JsonObject openOptions(Minecraft mc, JsonObject params) {
-		Screen parent = mc.gui.screen();
+		Screen parent = Compat.screen(mc);
 		if (parent == null) {
 			// When the options close, go back where the player would come from: the pause menu or the title screen.
 			parent = mc.level != null ? new PauseScreen(true) : new TitleScreen();
 		}
-		mc.gui.setScreen(new OptionsScreen(parent, mc.options));
+		//? if >=26.1 && <26.3 {
+		/*Compat.setScreen(mc, new OptionsScreen(parent, mc.options, mc.level != null));
+		*///?} else
+		Compat.setScreen(mc, new OptionsScreen(parent, mc.options));
 		return screenResult(mc);
 	}
 
 	private static JsonObject closeScreen(Minecraft mc, JsonObject params) {
-		Screen screen = mc.gui.screen();
+		Screen screen = Compat.screen(mc);
 		JsonObject o = new JsonObject();
 		o.addProperty("closed", screen == null ? null : screen.getClass().getSimpleName());
 		if (screen != null) {
 			// Same as pressing ESC. Some screens go back to their parent screen instead of closing fully.
 			screen.onClose();
 		}
-		Screen now = mc.gui.screen();
+		Screen now = Compat.screen(mc);
 		o.addProperty("screen", now == null ? null : now.getClass().getSimpleName());
 		return o;
 	}
 
 	private static JsonObject screenResult(Minecraft mc) {
-		Screen screen = mc.gui.screen();
+		Screen screen = Compat.screen(mc);
 		JsonObject o = new JsonObject();
 		o.addProperty("screen", screen == null ? null : screen.getClass().getSimpleName());
 		o.addProperty("paused", mc.isPaused());

@@ -1,5 +1,6 @@
 package net.dec4234.gravel.client.bridge;
 
+import net.dec4234.gravel.client.compat.Compat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -12,8 +13,6 @@ import net.minecraft.client.gui.components.MultiLineEditBox;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
-import org.lwjgl.sdl.SDLKeyboard;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -84,7 +83,7 @@ public final class InputActions {
 		int modifiers = modifiers(params.get("modifiers"));
 		InputConstants.Key key = resolveKey(name);
 
-		Screen screen = mc.gui.screen();
+		Screen screen = Compat.screen(mc);
 		JsonObject result = new JsonObject();
 		result.addProperty("key", key.getName());
 		result.addProperty("keyDisplay", key.getDisplayName().getString());
@@ -114,7 +113,7 @@ public final class InputActions {
 	}
 
 	private static JsonObject finish(Minecraft mc, JsonObject result) {
-		Screen now = mc.gui.screen();
+		Screen now = Compat.screen(mc);
 		result.addProperty("screen", now == null ? null : now.getClass().getSimpleName());
 		return result;
 	}
@@ -129,10 +128,7 @@ public final class InputActions {
 			}
 			return;
 		}
-		int scancode = key.getValue();
-		int keycode = SDLKeyboard.SDL_GetKeyFromScancode(scancode, (short) modifiers, true);
-		mc.keyboardHandler.keyPress(mc.getWindow().handle(),
-				down ? InputConstants.PRESS : InputConstants.RELEASE, new KeyEvent(scancode, keycode, modifiers));
+		Compat.keyPress(mc, key, down, modifiers);
 	}
 
 	/**
@@ -149,7 +145,7 @@ public final class InputActions {
 		if (keyboard != null) {
 			return keyboard;
 		}
-		KeyMapping binding = KeyMapping.get(name.startsWith("key.") ? name : "key." + name);
+		KeyMapping binding = Compat.keyMapping(name.startsWith("key.") ? name : "key." + name);
 		if (binding != null) {
 			if (binding.isUnbound()) {
 				throw new IllegalArgumentException("Key binding '" + binding.getName() + "' has no key");
@@ -194,10 +190,10 @@ public final class InputActions {
 			switch (n.trim().toLowerCase(Locale.ROOT)) {
 				case "" -> {
 				}
-				case "shift" -> mods |= InputConstants.MOD_SHIFT;
-				case "ctrl", "control" -> mods |= InputConstants.MOD_CONTROL;
-				case "alt" -> mods |= InputConstants.MOD_ALT;
-				case "super", "win", "cmd" -> mods |= InputConstants.MOD_SUPER;
+				case "shift" -> mods |= Compat.MOD_SHIFT;
+				case "ctrl", "control" -> mods |= Compat.MOD_CONTROL;
+				case "alt" -> mods |= Compat.MOD_ALT;
+				case "super", "win", "cmd" -> mods |= Compat.MOD_SUPER;
 				default -> throw new IllegalArgumentException("Unknown modifier '" + n + "'. Use shift, ctrl, alt or super.");
 			}
 		}
@@ -207,7 +203,7 @@ public final class InputActions {
 	// ---------------------------------------------------------------- enter_text
 
 	private static JsonObject enterText(Minecraft mc, JsonObject params) {
-		Screen screen = mc.gui.screen();
+		Screen screen = Compat.screen(mc);
 		if (screen == null) {
 			throw new IllegalStateException("No screen is open, so there is no text box. Open a screen first.");
 		}
@@ -266,7 +262,7 @@ public final class InputActions {
 				}
 				// Typed text goes to the focused widget of the screen, like real keyboard text input. Screens with
 				// their own text input (signs, books) get the text too, also when they have no text box widget.
-				mc.keyboardHandler.textInput(mc.getWindow().handle(), text);
+				Compat.typeText(mc, text);
 			}
 			o.addProperty("entered", text);
 			o.addProperty("mode", mode);
@@ -279,12 +275,12 @@ public final class InputActions {
 				send(mc, enter, true, 0);
 				send(mc, enter, false, 0);
 				o.addProperty("submitted", true);
-				Screen now = mc.gui.screen();
+				Screen now = Compat.screen(mc);
 				o.addProperty("screenAfter", now == null ? null : now.getClass().getSimpleName());
 			}
 		}
 		// After submit the screen can close or change. Then the old text boxes are gone.
-		o.add("fields", mc.gui.screen() == screen ? describe(fields) : new JsonArray());
+		o.add("fields", Compat.screen(mc) == screen ? describe(fields) : new JsonArray());
 		return o;
 	}
 

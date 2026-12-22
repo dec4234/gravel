@@ -22,6 +22,7 @@ import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+//? if >1.21.4
 import net.minecraft.world.level.storage.TagValueOutput;
 
 import java.util.ArrayList;
@@ -129,10 +130,16 @@ final class ServerData {
 	}
 
 	private static CompoundTag saveEntity(Entity e, HolderLookup.Provider registries) {
+		//? if >1.21.4 {
 		TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
 		e.saveWithoutId(out);
 		out.putString("id", SurroundingsActions.entityTypeId(e));
 		return out.buildResult();
+		//?} else {
+		/*CompoundTag out = e.saveWithoutId(new CompoundTag());
+		out.putString("id", SurroundingsActions.entityTypeId(e));
+		return out;
+		*///?}
 	}
 
 	// ---------------------------------------------------------------- data components

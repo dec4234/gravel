@@ -1,5 +1,6 @@
 package net.dec4234.gravel.client.bridge;
 
+import net.dec4234.gravel.client.compat.Compat;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
@@ -8,8 +9,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.input.MouseButtonInfo;
 
 import java.util.Locale;
 
@@ -31,7 +30,7 @@ public final class MouseActions {
 	}
 
 	private static JsonObject mouse(Minecraft mc, JsonObject params) {
-		Screen screen = mc.gui.screen();
+		Screen screen = Compat.screen(mc);
 		if (screen == null) {
 			throw new IllegalStateException("No screen is open. screen_input works on screens. In game, use attack, "
 					+ "use or look.");
@@ -56,19 +55,19 @@ public final class MouseActions {
 			case "click" -> o.addProperty("handled", click(mc, screen, x, y, button, modifiers, false));
 			case "double_click" -> {
 				boolean handled = click(mc, screen, x, y, button, modifiers, false);
-				if (mc.gui.screen() == screen) {
+				if (Compat.screen(mc) == screen) {
 					handled |= click(mc, screen, x, y, button, modifiers, true);
 				}
 				o.addProperty("handled", handled);
 			}
 			case "press" -> {
 				moveTo(mc, screen, x, y);
-				o.addProperty("handled", screen.mouseClicked(event(x, y, button, modifiers), false));
+				o.addProperty("handled", Compat.mouseClicked(screen, x, y, button, modifiers, false));
 				screen.afterMouseAction();
 			}
 			case "release" -> {
 				moveTo(mc, screen, x, y);
-				o.addProperty("handled", screen.mouseReleased(event(x, y, button, modifiers)));
+				o.addProperty("handled", Compat.mouseReleased(screen, x, y, button, modifiers));
 				screen.afterMouseAction();
 			}
 			case "drag" -> drag(mc, screen, x, y, scale, button, modifiers, params, o);
@@ -82,7 +81,7 @@ public final class MouseActions {
 					+ "scroll or move, not '" + action + "'");
 		}
 
-		Screen now = mc.gui.screen();
+		Screen now = Compat.screen(mc);
 		o.addProperty("screen", now == null ? null : WidgetActions.className(now));
 		if (now != null && now != screen) {
 			// A new screen opened. Give its widgets so the next step needs no screen read call.
@@ -95,12 +94,11 @@ public final class MouseActions {
 	private static boolean click(Minecraft mc, Screen screen, double x, double y, int button, int modifiers,
 								 boolean doubleClick) {
 		moveTo(mc, screen, x, y);
-		MouseButtonEvent event = event(x, y, button, modifiers);
-		boolean handled = screen.mouseClicked(event, doubleClick);
+		boolean handled = Compat.mouseClicked(screen, x, y, button, modifiers, doubleClick);
 		// The click can open another screen. The release then goes to the screen that is open, as with a real mouse.
-		Screen now = mc.gui.screen();
+		Screen now = Compat.screen(mc);
 		if (now != null) {
-			now.mouseReleased(event);
+			Compat.mouseReleased(now, x, y, button, modifiers);
 			now.afterMouseAction();
 		}
 		return handled;
@@ -120,21 +118,21 @@ public final class MouseActions {
 			throw new IllegalArgumentException("steps must be 1-" + MAX_DRAG_STEPS);
 		}
 		moveTo(mc, screen, x, y);
-		boolean handled = screen.mouseClicked(event(x, y, button, modifiers), false);
+		boolean handled = Compat.mouseClicked(screen, x, y, button, modifiers, false);
 		double lastX = x;
 		double lastY = y;
-		for (int i = 1; i <= steps && mc.gui.screen() == screen; i++) {
+		for (int i = 1; i <= steps && Compat.screen(mc) == screen; i++) {
 			double px = x + (toX - x) * i / steps;
 			double py = y + (toY - y) * i / steps;
 			setPosition(mc, px, py);
 			screen.mouseMoved(px, py);
-			handled |= screen.mouseDragged(event(px, py, button, modifiers), px - lastX, py - lastY);
+			handled |= Compat.mouseDragged(screen, px, py, button, modifiers, px - lastX, py - lastY);
 			lastX = px;
 			lastY = py;
 		}
-		Screen now = mc.gui.screen();
+		Screen now = Compat.screen(mc);
 		if (now != null) {
-			now.mouseReleased(event(lastX, lastY, button, modifiers));
+			Compat.mouseReleased(now, lastX, lastY, button, modifiers);
 			now.afterMouseAction();
 		}
 		o.addProperty("toX", toX);
@@ -156,9 +154,6 @@ public final class MouseActions {
 		mouse.gravel$setYpos(guiY * window.getScreenHeight() / window.getGuiScaledHeight());
 	}
 
-	private static MouseButtonEvent event(double x, double y, int button, int modifiers) {
-		return new MouseButtonEvent(x, y, new MouseButtonInfo(button, modifiers));
-	}
 
 	/** The element of the screen that gets a click at the point, if any. */
 	private static JsonObject under(Screen screen, double x, double y) {

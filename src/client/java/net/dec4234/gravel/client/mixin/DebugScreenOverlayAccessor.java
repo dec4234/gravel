@@ -30,4 +30,18 @@ public interface DebugScreenOverlayAccessor {
 
 	@Invoker("getServerChunk")
 	LevelChunk gravel$getServerChunk();
+
+	//? if <1.21.9 {
+	/*@Invoker("getGameInformation")
+	java.util.List<String> gravel$getGameInformation();
+
+	@Invoker("getSystemInformation")
+	java.util.List<String> gravel$getSystemInformation();
+
+	@Accessor("block")
+	void gravel$setBlock(net.minecraft.world.phys.HitResult hit);
+
+	@Accessor("liquid")
+	void gravel$setLiquid(net.minecraft.world.phys.HitResult hit);
+	*///?}
 }

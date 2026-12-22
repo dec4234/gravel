@@ -1,5 +1,6 @@
 package net.dec4234.gravel.client.bridge;
 
+import net.dec4234.gravel.client.compat.Compat;
 import com.google.gson.JsonObject;
 import net.dec4234.gravel.Gravel;
 import net.dec4234.gravel.client.mixin.ConnectScreenAccessor;
@@ -48,7 +49,7 @@ public final class ServerActions {
 	public static JsonObject statusJson(Minecraft mc) {
 		JsonObject o = new JsonObject();
 		o.addProperty("server", currentServer(mc));
-		if (mc.gui.screen() instanceof ConnectScreen connect) {
+		if (Compat.screen(mc) instanceof ConnectScreen connect) {
 			// The text the connect screen shows, such as "Connecting to the server..." or "Logging in...".
 			var status = ((ConnectScreenAccessor) connect).gravel$getStatus();
 			o.addProperty("connectStatus", status == null ? null : status.getString());
@@ -71,7 +72,7 @@ public final class ServerActions {
 		if (!mc.allowsMultiplayer()) {
 			throw new IllegalStateException("Multiplayer is not allowed for this account (disabled, or banned)");
 		}
-		if (mc.gui.screen() instanceof ConnectScreen) {
+		if (Compat.screen(mc) instanceof ConnectScreen) {
 			throw new IllegalStateException("The client is already connecting to a server");
 		}
 
@@ -90,10 +91,10 @@ public final class ServerActions {
 		result.addProperty("attemptId", attempt);
 
 		// Leave the current world (and save it, for singleplayer) first, then connect on a later tick.
-		mc.execute(() -> {
+		LoadGate.run(mc, () -> {
 			try {
 				if (mc.level != null || mc.getSingleplayerServer() != null) {
-					mc.disconnectWithSavingScreen();
+					Compat.leaveWorld(mc);
 				}
 				mc.execute(() -> connect(mc, attempt, address, packStatus));
 			} catch (Exception e) {
@@ -113,7 +114,7 @@ public final class ServerActions {
 			// Same as the Join Server button: "Back to Server List" on a disconnect screen goes to the server list.
 			Screen parent = new JoinMultiplayerScreen(new TitleScreen());
 			ConnectScreen.startConnecting(parent, mc, ServerAddress.parseString(address), data, false, null);
-			if (!(mc.gui.screen() instanceof ConnectScreen)) {
+			if (!(Compat.screen(mc) instanceof ConnectScreen)) {
 				ServerConnection.error(attempt, "The connect screen did not open");
 			}
 			Gravel.LOGGER.info("Connecting to server '{}'", address);

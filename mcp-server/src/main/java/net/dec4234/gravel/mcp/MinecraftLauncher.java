@@ -14,18 +14,26 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
  * Starts and stops the dev Minecraft client through `gradlew runClient`. The client can run in the Gravel project, or
  * in the project of a different mod: then Gravel is added to that game with -Dfabric.addMods, through a Gradle init
  * script, so the mod project needs no changes.
+ * <p>
+ * The Gravel project builds one mod jar for each Minecraft version in stonecutter.properties.toml (Stonecutter
+ * projects such as :1.21.1 and :26.3). A launch picks one of these versions.
  */
 final class MinecraftLauncher {
 	private static final boolean WINDOWS = System.getProperty("os.name").toLowerCase().contains("win");
 
 	/** What to launch. Null and false fields use the defaults. */
-	record Options(String world, boolean music, Path projectDir, boolean rebuild) {
+	record Options(String world, boolean music, Path projectDir, boolean rebuild, String minecraftVersion) {
+		Options(String world, boolean music, Path projectDir, boolean rebuild) {
+			this(world, music, projectDir, rebuild, null);
+		}
 	}
 
 	/** The singleplayer world or the server to open on start. Both null: the title screen. */
@@ -48,6 +56,8 @@ final class MinecraftLauncher {
 	private Process buildProcess;
 	/** The project of the last launch. Used when a launch gives no project_dir. */
 	private Path activeProject;
+	/** The Minecraft version of the last launch, or null before the first launch (then the default version). */
+	private String activeVersion;
 	/** The last world or server the game was in, so that rebuild can join it again. */
 	private Target lastTarget = Target.NONE;
 
@@ -69,7 +79,86 @@ final class MinecraftLauncher {
 
 	/** The game folder (logs, saves, crash reports) of the active project. */
 	Path runDir() {
-		return projectDir().resolve("run");
+		Path project = projectDir();
+		return isGravel(project) ? gravelRunDir(minecraftVersion()) : project.resolve("run");
+	}
+
+	/** The Minecraft version of the last launch, else the default. Null if Gravel builds only one version. */
+	synchronized String minecraftVersion() {
+		return activeVersion != null ? activeVersion : defaultVersion();
+	}
+
+	/**
+	 * The Minecraft versions that Gravel builds for: the tables of stonecutter.properties.toml, such as ["1.21.1"].
+	 * Empty if the Gravel project builds only one version.
+	 */
+	List<String> versions() {
+		Path toml = gravelDir.resolve("stonecutter.properties.toml");
+		if (!Files.isRegularFile(toml)) {
+			return List.of();
+		}
+		try {
+			List<String> out = new ArrayList<>();
+			for (String line : Files.readAllLines(toml, StandardCharsets.UTF_8)) {
+				Matcher m = VERSION_TABLE.matcher(line.trim());
+				if (m.matches()) {
+					out.add(m.group(1));
+				}
+			}
+			return out;
+		} catch (IOException e) {
+			return List.of();
+		}
+	}
+
+	/** The version that the Gravel source is written for (vcsVersion in settings.gradle.kts), else the newest. */
+	String defaultVersion() {
+		List<String> versions = versions();
+		if (versions.isEmpty()) {
+			return null;
+		}
+		try {
+			Matcher m = VCS_VERSION.matcher(Files.readString(gravelDir.resolve("settings.gradle.kts")));
+			if (m.find() && versions.contains(m.group(1))) {
+				return m.group(1);
+			}
+		} catch (IOException e) {
+			// use the newest version
+		}
+		return versions.getLast();
+	}
+
+	/**
+	 * The game folder of Gravel for a Minecraft version. The default version uses run/, the others
+	 * versions/&lt;version&gt;/run/ (a world from a newer version does not open in an older one).
+	 */
+	Path gravelRunDir(String version) {
+		if (version == null || version.equals(defaultVersion())) {
+			return gravelDir.resolve("run");
+		}
+		return gravelDir.resolve("versions").resolve(version).resolve("run");
+	}
+
+	/**
+	 * Checks a requested Minecraft version. Null gives the version of the last launch, else the default.
+	 * @throws IllegalArgumentException if Gravel does not build for that version
+	 */
+	String resolveVersion(String requested) {
+		List<String> versions = versions();
+		if (isBlank(requested)) {
+			return minecraftVersion();
+		}
+		String v = requested.trim();
+		if (versions.isEmpty()) {
+			throw new IllegalArgumentException("This Gravel project builds only one Minecraft version, so minecraft_version "
+					+ "cannot be set.");
+		}
+		if (!versions.contains(v)) {
+			throw new IllegalArgumentException("Gravel does not build for Minecraft " + v + ". Supported versions: "
+					+ String.join(", ", versions) + ". Each one also covers the versions in its mod.mc_compat range in "
+					+ "stonecutter.properties.toml.");
+		}
+		return v;
 	}
 
 	synchronized boolean isProcessAlive() {
@@ -104,8 +193,10 @@ final class MinecraftLauncher {
 	String launch(Options options, Duration timeout) throws IOException, InterruptedException {
 		Instant deadline = Instant.now().plus(timeout);
 		Path project = options.projectDir() == null ? projectDir() : options.projectDir().toAbsolutePath().normalize();
+		String version = isGravel(project) || !isBlank(options.minecraftVersion())
+				? resolveVersion(options.minecraftVersion()) : versionForProject(project);
 		if (!options.rebuild() && bridge.isUp()) {
-			return alreadyRunning(project);
+			return alreadyRunning(project, version);
 		}
 		checkProject(project);
 		Target target = isBlank(options.world()) ? Target.NONE : new Target(options.world().trim(), null);
@@ -120,37 +211,41 @@ final class MinecraftLauncher {
 				msg.append(stop()).append('\n');
 			}
 			Files.createDirectories(logFile.getParent());
-			int code = runGradle(project, buildTasks(project), deadline);
+			int code = runGradle(project, buildTasks(project, version), deadline);
 			if (code != 0) {
 				return msg + (code == TIMED_OUT ? "The build did not end before the timeout and was stopped."
 						: "The build failed (code " + code + "), so the game was not started.") + "\n" + buildErrors();
 			}
-			msg.append("Built ").append(project).append(".\n");
+			msg.append("Built ").append(project).append(version != null && isGravel(project) ? " for Minecraft " + version : "")
+					.append(".\n");
 			appendLog = true;
 		}
 
 		if (bridge.isUp()) {
-			return msg + alreadyRunning(project);
+			return msg + alreadyRunning(project, version);
 		}
 		List<String> args = new ArrayList<>();
-		args.add("runClient");
 		if (isGravel(project)) {
+			args.add(version == null ? "runClient" : ":" + version + ":runClient");
 			args.add("-Pmusic=" + options.music());
 			if (target.world() != null) {
 				args.add("-PquickPlayWorld=" + target.world());
 			} else if (target.server() != null) {
 				args.add("-PquickPlayServer=" + target.server());
 			}
-		} else if (!isProcessAlive()) {
-			// Outside the lock: this can build the Gravel jar first.
-			args.add("--init-script");
-			args.add(writeInitScript(project, options.music(), target, deadline).toString());
+		} else {
+			args.add("runClient");
+			if (!isProcessAlive()) {
+				// Outside the lock: this can build the Gravel jar first.
+				args.add("--init-script");
+				args.add(writeInitScript(project, version, options.music(), target, deadline).toString());
+			}
 		}
 
 		Process p;
 		synchronized (this) {
 			if (bridge.isUp()) {
-				return msg + alreadyRunning(project);
+				return msg + alreadyRunning(project, version);
 			}
 			if (isProcessAlive()) {
 				p = process;
@@ -159,6 +254,7 @@ final class MinecraftLauncher {
 				p = startGradle(project, args, appendLog);
 				process = p;
 				activeProject = project;
+				activeVersion = version;
 				if (!target.isNone()) {
 					lastTarget = target;
 				}
@@ -166,9 +262,10 @@ final class MinecraftLauncher {
 		}
 
 		String opening = target.isNone() ? "" : " Opening " + target.describe() + ".";
+		String which = version == null ? "Minecraft" : "Minecraft " + version;
 		while (Instant.now().isBefore(deadline)) {
 			if (bridge.isUp()) {
-				return msg + "Minecraft started from " + project + " and the Gravel bridge is ready." + opening;
+				return msg + which + " started from " + project + " and the Gravel bridge is ready." + opening;
 			}
 			if (!p.isAlive()) {
 				return msg + "Minecraft process exited (code " + p.exitValue() + ") before the bridge came up.\n"
@@ -244,12 +341,135 @@ final class MinecraftLauncher {
 	// ---------------------------------------------------------------- helpers
 
 	private static final int TIMED_OUT = -1;
+	private static final Pattern VERSION_TABLE = Pattern.compile("\\[\"([^\"]+)\"]");
+	private static final Pattern VCS_VERSION = Pattern.compile("vcsVersion\\s*=\\s*\"([^\"]+)\"");
+	private static final Pattern MC_COMPAT = Pattern.compile("mod\\.mc_compat\\s*=\\s*\"([^\"]+)\"");
+	private static final Pattern MINECRAFT_VERSION_PROPERTY = Pattern.compile("\\s*minecraft_version\\s*=\\s*(\\S+)\\s*");
 
-	private synchronized String alreadyRunning(Path project) {
+	private synchronized String alreadyRunning(Path project, String version) {
 		if (isProcessAlive() && !project.equals(activeProject)) {
 			return "Minecraft is already running from " + activeProject + ". Call stop_minecraft first, or use rebuild.";
 		}
+		if (isProcessAlive() && version != null && activeVersion != null && !version.equals(activeVersion)) {
+			return "Minecraft " + activeVersion + " is already running. Call stop_minecraft first, or use rebuild, to "
+					+ "start Minecraft " + version + ".";
+		}
 		return "Minecraft is already running and the Gravel bridge is reachable.";
+	}
+
+	/**
+	 * The Gravel build for a different mod project: the one whose Minecraft range has the minecraft_version in the
+	 * project's gradle.properties. Without that property, the version of the last launch, else the default.
+	 */
+	String versionForProject(Path project) {
+		if (versions().isEmpty()) {
+			return null;
+		}
+		String mc = projectMinecraftVersion(project);
+		if (mc == null) {
+			return resolveVersion(null);
+		}
+		String match = buildFor(mc);
+		if (match == null) {
+			throw new IllegalArgumentException("The mod project uses Minecraft " + mc + " (minecraft_version in its "
+					+ "gradle.properties), and no Gravel build supports it. Gravel builds for: "
+					+ String.join(", ", versions()) + ". Set minecraft_version to use one of them.");
+		}
+		return match;
+	}
+
+	/**
+	 * The Gravel build that supports a Minecraft version: the same version, else the one whose mod.mc_compat range
+	 * in stonecutter.properties.toml has it (for example 1.21.7 is in the 1.21.8 range ">=1.21.6 <=1.21.8"). Null if none.
+	 */
+	String buildFor(String mc) {
+		List<String> versions = versions();
+		if (versions.contains(mc)) {
+			return mc;
+		}
+		try {
+			String table = null;
+			for (String line : Files.readAllLines(gravelDir.resolve("stonecutter.properties.toml"), StandardCharsets.UTF_8)) {
+				String t = line.trim();
+				Matcher header = VERSION_TABLE.matcher(t);
+				if (header.matches()) {
+					table = header.group(1);
+					continue;
+				}
+				Matcher compat = MC_COMPAT.matcher(t);
+				if (table != null && compat.matches() && inRange(mc, compat.group(1))) {
+					return table;
+				}
+			}
+		} catch (IOException e) {
+			// no match
+		}
+		return null;
+	}
+
+	/** True if a Minecraft version is in a fabric.mod.json range: "1.21.4", "~26.3" or "&gt;=1.21 &lt;=1.21.1". */
+	static boolean inRange(String version, String range) {
+		for (String part : range.trim().split("\\s+")) {
+			if (part.startsWith(">=")) {
+				if (compareVersions(version, part.substring(2)) < 0) return false;
+			} else if (part.startsWith("<=")) {
+				if (compareVersions(version, part.substring(2)) > 0) return false;
+			} else if (part.startsWith(">")) {
+				if (compareVersions(version, part.substring(1)) <= 0) return false;
+			} else if (part.startsWith("<")) {
+				if (compareVersions(version, part.substring(1)) >= 0) return false;
+			} else if (part.startsWith("~")) {
+				// ~26.3 is 26.3 and its patch releases (26.3.x).
+				String base = part.substring(1);
+				if (!version.equals(base) && !version.startsWith(base + ".")) return false;
+			} else if (!version.equals(part)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Compares release versions such as 1.21.4 and 26.1.2 part by part. A missing part counts as 0. */
+	static int compareVersions(String a, String b) {
+		String[] x = a.split("\\.");
+		String[] y = b.split("\\.");
+		for (int i = 0; i < Math.max(x.length, y.length); i++) {
+			int c = Integer.compare(part(x, i), part(y, i));
+			if (c != 0) {
+				return c;
+			}
+		}
+		return 0;
+	}
+
+	private static int part(String[] parts, int i) {
+		if (i >= parts.length) {
+			return 0;
+		}
+		try {
+			return Integer.parseInt(parts[i]);
+		} catch (NumberFormatException e) {
+			return 0;
+		}
+	}
+
+	/** The minecraft_version in the gradle.properties of a mod project, or null. */
+	static String projectMinecraftVersion(Path project) {
+		Path props = project.resolve("gradle.properties");
+		if (!Files.isRegularFile(props)) {
+			return null;
+		}
+		try {
+			for (String line : Files.readAllLines(props, StandardCharsets.UTF_8)) {
+				Matcher m = MINECRAFT_VERSION_PROPERTY.matcher(line);
+				if (m.matches()) {
+					return m.group(1);
+				}
+			}
+		} catch (IOException e) {
+			// no version
+		}
+		return null;
 	}
 
 	boolean isGravel(Path project) {
@@ -265,9 +485,17 @@ final class MinecraftLauncher {
 		}
 	}
 
-	/** The tasks that build a project. In Gravel only the root project: the MCP server jar is in use. */
+	/** The tasks that build a project. In Gravel only the mod: the MCP server jar is in use. */
 	List<String> buildTasks(Path project) {
-		return List.of(isGravel(project) ? ":assemble" : "assemble");
+		return buildTasks(project, null);
+	}
+
+	/** The tasks that build a project. In Gravel only the mod project for the Minecraft version. */
+	List<String> buildTasks(Path project, String version) {
+		if (!isGravel(project)) {
+			return List.of("assemble");
+		}
+		return List.of(version == null ? ":assemble" : ":" + version + ":assemble");
 	}
 
 	/** The world or server the game is in now, else the last one this server saw. */
@@ -296,11 +524,11 @@ final class MinecraftLauncher {
 	 * Writes the Gradle init script that adds Gravel (and Baritone, if Gravel has it in run/mods) to the runClient
 	 * task of a different mod project, and sets the music and quick play options.
 	 */
-	private Path writeInitScript(Path project, boolean music, Target target, Instant deadline)
+	private Path writeInitScript(Path project, String version, boolean music, Target target, Instant deadline)
 			throws IOException, InterruptedException {
 		List<Path> mods = new ArrayList<>();
-		mods.add(gravelJar(deadline));
-		Path gravelMods = gravelDir.resolve("run").resolve("mods");
+		mods.add(gravelJar(version, deadline));
+		Path gravelMods = gravelRunDir(version).resolve("mods");
 		if (Files.isDirectory(gravelMods)) {
 			try (Stream<Path> files = Files.list(gravelMods)) {
 				files.filter(f -> {
@@ -338,22 +566,28 @@ final class MinecraftLauncher {
 				.toList());
 	}
 
-	/** The Gravel mod jar. Builds it first if it is not there. */
-	private Path gravelJar(Instant deadline) throws IOException, InterruptedException {
-		Path jar = findGravelJar();
+	/** The Gravel mod jar for a Minecraft version. Builds it first if it is not there. */
+	private Path gravelJar(String version, Instant deadline) throws IOException, InterruptedException {
+		Path jar = findGravelJar(version);
 		if (jar == null) {
-			int code = runGradle(gravelDir, List.of(":jar"), deadline);
-			jar = findGravelJar();
+			int code = runGradle(gravelDir, List.of(version == null ? ":jar" : ":" + version + ":assemble"), deadline);
+			jar = findGravelJar(version);
 			if (code != 0 || jar == null) {
-				throw new IOException("Could not build the Gravel jar in " + gravelDir + " (code " + code + ").\n"
-						+ tailLog(30));
+				throw new IOException("Could not build the Gravel jar" + (version == null ? "" : " for Minecraft " + version)
+						+ " in " + gravelDir + " (code " + code + ").\n" + tailLog(30));
 			}
 		}
 		return jar;
 	}
 
 	Path findGravelJar() throws IOException {
-		Path libs = gravelDir.resolve("build").resolve("libs");
+		return findGravelJar(null);
+	}
+
+	/** The newest Gravel mod jar for a Minecraft version (versions/&lt;version&gt;/build/libs), or null. */
+	Path findGravelJar(String version) throws IOException {
+		Path libs = (version == null ? gravelDir : gravelDir.resolve("versions").resolve(version))
+				.resolve("build").resolve("libs");
 		if (!Files.isDirectory(libs)) {
 			return null;
 		}

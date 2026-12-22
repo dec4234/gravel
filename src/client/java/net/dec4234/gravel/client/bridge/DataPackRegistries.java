@@ -1,7 +1,9 @@
 package net.dec4234.gravel.client.bridge;
 
+import net.dec4234.gravel.client.compat.Compat;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.AdvancementNode;
+import net.minecraft.advancements.AdvancementTree;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.Registry;
@@ -13,9 +15,11 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
+//? if >1.21.1 {
 import net.minecraft.world.item.crafting.display.RecipeDisplay;
 import net.minecraft.world.item.crafting.display.SlotDisplayContext;
 import net.minecraft.util.context.ContextMap;
+//?}
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -42,11 +46,11 @@ final class DataPackRegistries {
 	static final Map<Identifier, String> KINDS = new LinkedHashMap<>();
 
 	static {
-		KINDS.put(Registries.RECIPE.identifier(), "recipe");
-		KINDS.put(Registries.LOOT_TABLE.identifier(), "loot_table");
-		KINDS.put(Registries.ADVANCEMENT.identifier(), "advancement");
-		KINDS.put(Registries.ITEM_MODIFIER.identifier(), "item_modifier");
-		KINDS.put(Registries.PREDICATE.identifier(), "predicate");
+		KINDS.put(Compat.id(Registries.RECIPE), "recipe");
+		KINDS.put(Compat.id(Registries.LOOT_TABLE), "loot_table");
+		KINDS.put(Compat.id(Registries.ADVANCEMENT), "advancement");
+		KINDS.put(Compat.id(Registries.ITEM_MODIFIER), "item_modifier");
+		KINDS.put(Compat.id(Registries.PREDICATE), "predicate");
 	}
 
 	private DataPackRegistries() {
@@ -70,22 +74,29 @@ final class DataPackRegistries {
 			if (key.equals(Registries.RECIPE)) {
 				for (RecipeHolder<?> holder : server.getRecipeManager().getRecipes()) {
 					Identifier type = BuiltInRegistries.RECIPE_TYPE.getKey(holder.value().getType());
-					out.add(new Entry(holder.id().identifier().toString(), null, type == null ? null : shortId(type)));
+					//? if >1.21.1 {
+					Identifier recipeId = Compat.id(holder.id());
+					//?} else
+					/*Identifier recipeId = holder.id();*/
+					out.add(new Entry(recipeId.toString(), null, type == null ? null : shortId(type)));
 				}
 			} else if (key.equals(Registries.ADVANCEMENT)) {
 				for (AdvancementHolder holder : server.getAdvancements().getAllAdvancements()) {
 					out.add(advancement(holder));
 				}
 			} else {
-				server.reloadableRegistries().lookup().lookupOrThrow(key).listElementIds()
-						.forEach(k -> out.add(new Entry(k.identifier().toString(), null, null)));
+				Compat.reloadableIds(server, key).forEach(id -> out.add(new Entry(id.toString(), null, null)));
 			}
 			return new Result(out, "integrated_server", true);
 		}
 
 		ClientPacketListener connection = mc.getConnection();
 		if (key.equals(Registries.ADVANCEMENT) && connection != null) {
-			for (AdvancementNode node : connection.getAdvancements().tree().nodes()) {
+			//? if >=26.3 {
+			AdvancementTree tree = connection.getAdvancements().tree();
+			//?} else
+			/*AdvancementTree tree = connection.getAdvancements().getTree();*/
+			for (AdvancementNode node : tree.nodes()) {
 				out.add(advancement(node.holder()));
 			}
 			return new Result(out, "server_sent", false);
@@ -101,11 +112,13 @@ final class DataPackRegistries {
 		if (server == null) {
 			return null;
 		}
+		//? if >1.21.1
 		ContextMap context = SlotDisplayContext.fromLevel(server.overworld());
 		Set<Identifier> outputs = new HashSet<>();
 		for (RecipeHolder<?> holder : server.getRecipeManager().getRecipes()) {
 			Recipe<?> recipe = holder.value();
 			try {
+				//? if >1.21.1 {
 				for (RecipeDisplay display : recipe.display()) {
 					for (ItemStack stack : display.result().resolveForStacks(context)) {
 						if (!stack.isEmpty()) {
@@ -113,6 +126,12 @@ final class DataPackRegistries {
 						}
 					}
 				}
+				//?} else {
+				/*ItemStack stack = recipe.getResultItem(server.registryAccess());
+				if (!stack.isEmpty()) {
+					outputs.add(BuiltInRegistries.ITEM.getKey(stack.getItem()));
+				}
+				*///?}
 			} catch (RuntimeException ignored) {
 				// A recipe with a bad display does not stop the audit.
 			}
@@ -127,8 +146,7 @@ final class DataPackRegistries {
 			return null;
 		}
 		Set<Identifier> ids = new HashSet<>();
-		server.reloadableRegistries().lookup().lookupOrThrow(Registries.LOOT_TABLE).listElementIds()
-				.forEach(k -> ids.add(k.identifier()));
+		ids.addAll(Compat.reloadableIds(server, Registries.LOOT_TABLE));
 		return ids;
 	}
 
@@ -146,7 +164,10 @@ final class DataPackRegistries {
 	}
 
 	private static Entry advancement(AdvancementHolder holder) {
+		//? if >=26.3 {
 		String name = holder.value().display().map(d -> d.title().getString()).orElse(null);
+		//?} else
+		/*String name = holder.value().display().map(d -> d.getTitle().getString()).orElse(null);*/
 		return new Entry(holder.id().toString(), name, null);
 	}
 

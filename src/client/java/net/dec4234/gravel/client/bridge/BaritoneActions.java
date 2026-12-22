@@ -1,5 +1,6 @@
 package net.dec4234.gravel.client.bridge;
 
+import net.dec4234.gravel.client.compat.Compat;
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
 import baritone.api.Settings;
@@ -23,12 +24,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ServerboundPunchPacket;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
@@ -386,8 +384,8 @@ final class BaritoneActions {
 			endAttack(b, job, "stopped", false);
 			return;
 		}
-		if (mc.gui.screen() != null || player.isHandsBusy()
-				|| !player.isWithinEntityInteractionRange(target, 0.0) || !player.hasLineOfSight(target)) {
+		if (Compat.screen(mc) != null || player.isHandsBusy()
+				|| !Compat.canReach(player, target, 0.0) || !player.hasLineOfSight(target)) {
 			return;
 		}
 		Vec3 eyes = player.getEyePosition();
@@ -400,10 +398,8 @@ final class BaritoneActions {
 		if (player.getAttackStrengthScale(0.5f) < 1f || target.hurtTime > 0) {
 			return;
 		}
-		ItemStack held = player.getMainHandItem();
 		mc.gameMode.attack(player, target);
-		player.swing(InteractionHand.MAIN_HAND, held.getAttackAnimation(), false);
-		player.connection.send(ServerboundPunchPacket.INSTANCE);
+		Compat.swingAttack(player);
 		job.hits++;
 	}
 

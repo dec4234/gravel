@@ -1,5 +1,6 @@
 package net.dec4234.gravel.client.bridge;
 
+import net.dec4234.gravel.client.compat.Compat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -17,8 +18,11 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
+//? if >=1.21.11 {
 import net.minecraft.world.level.gamerules.GameRule;
 import net.minecraft.world.level.gamerules.GameRules;
+//?} else
+/*import net.minecraft.world.level.GameRules;*/
 import net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorPresets;
 import net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorSettings;
 import net.minecraft.world.level.levelgen.presets.WorldPreset;
@@ -103,10 +107,10 @@ public final class WorldActions {
 
 		lastError = null;
 		// Leave the current world first, then open on a later tick so the client state is clean.
-		mc.execute(() -> {
+		LoadGate.run(mc, () -> {
 			try {
 				if (mc.level != null || mc.getSingleplayerServer() != null) {
-					mc.disconnectWithSavingScreen();
+					Compat.leaveWorld(mc);
 				}
 				mc.execute(() -> openOrCreate(mc, name, recreate, options));
 			} catch (Exception e) {
@@ -131,7 +135,7 @@ public final class WorldActions {
 			if (saves.levelExists(name)) {
 				mc.createWorldOpenFlows().openWorld(name, () -> {
 					lastError = "Opening world '" + name + "' was canceled";
-					mc.gui.setScreen(new TitleScreen());
+					Compat.setScreen(mc, new TitleScreen());
 				});
 			} else {
 				createWorld(mc, name, options);
@@ -142,8 +146,11 @@ public final class WorldActions {
 	}
 
 	private static void createWorld(Minecraft mc, String name, CreateOptions options) {
-		CreateWorldScreen.openFresh(mc, () -> mc.gui.setScreen(new TitleScreen()));
-		if (!(mc.gui.screen() instanceof CreateWorldScreen screen)) {
+		//? if >=1.21.9 {
+		CreateWorldScreen.openFresh(mc, () -> Compat.setScreen(mc, new TitleScreen()));
+		//?} else
+		/*CreateWorldScreen.openFresh(mc, new TitleScreen());*/
+		if (!(Compat.screen(mc) instanceof CreateWorldScreen screen)) {
 			throw new IllegalStateException("CreateWorldScreen did not open");
 		}
 
@@ -221,7 +228,10 @@ public final class WorldActions {
 		if (type.equals("void")) {
 			FlatLevelGeneratorSettings voidSettings = registries.lookupOrThrow(Registries.FLAT_LEVEL_GENERATOR_PRESET)
 					.getOrThrow(FlatLevelGeneratorPresets.THE_VOID).value().settings();
+			//? if >1.21.1 {
 			state.updateDimensions(PresetEditor.flatWorldConfigurator(voidSettings));
+			//?} else
+			/*state.updateDimensions((access, dimensions) -> dimensions.replaceOverworldGenerator(access, new net.minecraft.world.level.levelgen.FlatLevelSource(voidSettings)));*/
 		}
 	}
 
@@ -337,8 +347,12 @@ public final class WorldActions {
 	}
 
 	/** Sets game rules by name (the old camelCase names work too). Runs on the server thread. */
+	//? if >=1.21.11 {
 	private static JsonObject setGameRules(MinecraftServer server, JsonObject rules) {
+		//? if >=26.1 {
 		GameRules gameRules = server.getGameRules();
+		//?} else
+		/*GameRules gameRules = server.overworld().getGameRules();*/
 		Map<String, GameRule<?>> byId = new HashMap<>();
 		gameRules.availableRules().forEach(rule -> byId.put(rule.getIdentifier().toString(), rule));
 		// Find all rules first, so a bad name changes no rule.
@@ -366,6 +380,59 @@ public final class WorldActions {
 		gameRules.set(rule, parsed, server);
 		return gameRules.getAsString(rule);
 	}
+	//?} else {
+	/*// Before 1.21.11, game rules have camelCase names (doDaylightCycle) and no registry ids.
+	private static JsonObject setGameRules(MinecraftServer server, JsonObject rules) {
+		GameRules gameRules = server.overworld().getGameRules();
+		Map<String, GameRules.Key<?>> byName = new HashMap<>();
+		GameRules.GameRuleTypeVisitor visitor = new GameRules.GameRuleTypeVisitor() {
+			@Override
+			public <T extends GameRules.Value<T>> void visit(GameRules.Key<T> key, GameRules.Type<T> type) {
+				byName.put(key.getId().toLowerCase(java.util.Locale.ROOT), key);
+			}
+		};
+		//? if >=1.21.2 {
+		gameRules.visitGameRuleTypes(visitor);
+		//?} else
+		/^GameRules.visitGameRuleTypes(visitor);^/
+		// Find all rules first, so a bad name changes no rule.
+		Map<String, GameRuleNames.Resolved> resolved = new java.util.LinkedHashMap<>();
+		for (String name : rules.keySet()) {
+			GameRuleNames.Resolved r = GameRuleNames.resolveLegacy(name);
+			if (!byName.containsKey(r.id().toLowerCase(java.util.Locale.ROOT))) {
+				throw new IllegalArgumentException("Unknown game rule '" + name + "'. Known rules: "
+						+ byName.values().stream().map(GameRules.Key::getId).sorted().toList());
+			}
+			resolved.put(name, r);
+		}
+		JsonObject out = new JsonObject();
+		for (Map.Entry<String, GameRuleNames.Resolved> entry : resolved.entrySet()) {
+			GameRuleNames.Resolved r = entry.getValue();
+			GameRules.Key<?> key = byName.get(r.id().toLowerCase(java.util.Locale.ROOT));
+			String value = GameRuleNames.value(r, rules.get(entry.getKey()).getAsString()).trim();
+			out.addProperty(key.getId(), setRule(server, gameRules.getRule(key), key.getId(), value));
+		}
+		return out;
+	}
+
+	private static String setRule(MinecraftServer server, GameRules.Value<?> rule, String name, String value) {
+		if (rule instanceof GameRules.BooleanValue b) {
+			if (!value.equalsIgnoreCase("true") && !value.equalsIgnoreCase("false")) {
+				throw new IllegalArgumentException("Bad value '" + value + "' for game rule " + name + ": not true or false");
+			}
+			b.set(Boolean.parseBoolean(value), server);
+		} else if (rule instanceof GameRules.IntegerValue i) {
+			try {
+				i.set(Integer.parseInt(value), server);
+			} catch (NumberFormatException e) {
+				throw new IllegalArgumentException("Bad value '" + value + "' for game rule " + name + ": not a whole number");
+			}
+		} else {
+			throw new IllegalArgumentException("Game rule " + name + " has a value type that Gravel cannot set");
+		}
+		return rule.serialize();
+	}
+	*///?}
 
 	private static String optString(JsonObject params, String name) {
 		return params.has(name) && !params.get(name).isJsonNull() ? params.get(name).getAsString() : null;

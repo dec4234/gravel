@@ -1,5 +1,6 @@
 package net.dec4234.gravel.client.bridge;
 
+import net.dec4234.gravel.client.compat.Compat;
 import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -20,7 +21,7 @@ public final class BuiltinActions {
 		LocalPlayer player = mc.player;
 		boolean inWorld = player != null && mc.level != null;
 		o.addProperty("inWorld", inWorld);
-		Screen screen = mc.gui.screen();
+		Screen screen = Compat.screen(mc);
 		o.addProperty("screen", screen == null ? null : screen.getClass().getSimpleName());
 		o.addProperty("world", WorldActions.currentWorld(mc));
 		o.addProperty("worldError", WorldActions.lastError());
@@ -37,8 +38,8 @@ public final class BuiltinActions {
 			p.addProperty("yaw", player.getYRot());
 			p.addProperty("pitch", player.getXRot());
 			p.addProperty("health", player.getHealth());
-			p.addProperty("selectedHotbarSlot", player.getInventory().getSelectedSlot());
-			p.add("heldItem", InventoryActions.stackJson(player.getInventory().getSelectedItem()));
+			p.addProperty("selectedHotbarSlot", Compat.selectedSlot(player.getInventory()));
+			p.add("heldItem", InventoryActions.stackJson(Compat.selectedItem(player.getInventory())));
 			o.add("player", p);
 		}
 		if (params != null && params.has("mods")) {

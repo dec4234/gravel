@@ -1,5 +1,6 @@
 package net.dec4234.gravel.client.bridge;
 
+import net.dec4234.gravel.client.compat.Compat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;
@@ -66,8 +67,8 @@ public final class SurroundingsActions {
 		int blockEntityTotal = 0;
 
 		BlockPos center = player.blockPosition();
-		int minY = Math.max(level.getMinY(), center.getY() - vertical);
-		int maxY = Math.min(level.getMaxY(), center.getY() + vertical);
+		int minY = Math.max(Compat.minY(level), center.getY() - vertical);
+		int maxY = Math.min(Compat.maxY(level), center.getY() + vertical);
 
 		BlockGroups groups = new BlockGroups(center.getX(), center.getY(), center.getZ(), maxPositions);
 		int unloaded = 0;
@@ -153,11 +154,24 @@ public final class SurroundingsActions {
 		if (!withProperties || state.getProperties().isEmpty()) {
 			return id;
 		}
+		//? if >=26.1 {
 		String props = state.getValues()
 				.map(v -> v.property().getName() + "=" + v.valueName())
 				.collect(Collectors.joining(","));
+		//?} else {
+		/*String props = state.getValues().entrySet().stream()
+				.map(e -> e.getKey().getName() + "=" + valueName(e.getKey(), e.getValue()))
+				.collect(Collectors.joining(","));
+		*///?}
 		return id + "[" + props + "]";
 	}
+
+	//? if <26.1 {
+	/*@SuppressWarnings("unchecked")
+	private static <T extends Comparable<T>> String valueName(net.minecraft.world.level.block.state.properties.Property<T> property, Comparable<?> value) {
+		return property.getName((T) value);
+	}
+	*///?}
 
 	private static JsonObject blockAt(ClientLevel level, BlockPos pos, boolean withProperties) {
 		JsonObject o = blockPosJson(pos);
@@ -306,12 +320,12 @@ public final class SurroundingsActions {
 		JsonArray online = new JsonArray();
 		if (connection != null) {
 			for (PlayerInfo info : connection.getOnlinePlayers()) {
-				UUID id = info.getProfile().id();
+				UUID id = Compat.profileId(info.getProfile());
 				if (id.equals(self.getUUID())) {
 					continue;
 				}
 				JsonObject t = new JsonObject();
-				t.addProperty("name", info.getProfile().name());
+				t.addProperty("name", Compat.profileName(info.getProfile()));
 				t.addProperty("uuid", id.toString());
 				t.addProperty("gameMode", info.getGameMode() == null ? null : info.getGameMode().getName());
 				t.addProperty("latencyMs", info.getLatency());

@@ -1,5 +1,6 @@
 package net.dec4234.gravel.client.bridge;
 
+import net.dec4234.gravel.client.compat.Compat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;
@@ -86,9 +87,9 @@ public final class ReloadActions {
 			throw new IllegalStateException("Not in a world. Join a world first.");
 		}
 		JsonObject result = new JsonObject();
-		result.addProperty("sectionsBefore", mc.levelExtractor.countRenderedSections());
+		result.addProperty("sectionsBefore", Compat.countRenderedSections(mc));
 		ChunkWait wait = new ChunkWait(waitMs(params));
-		mc.levelExtractor.allChanged();
+		Compat.reloadAllChunks(mc);
 
 		CompletableFuture<JsonObject> done = new CompletableFuture<>();
 		if (wait.waitMs == 0) {
@@ -138,7 +139,7 @@ public final class ReloadActions {
 				if (mc.level == null) {
 					throw new IllegalStateException("Left the world while the chunks reloaded.");
 				}
-				boolean built = wait.update(mc.levelRenderer.hasRenderedAllSections(), mc.levelExtractor.countRenderedSections());
+				boolean built = wait.update(mc.levelRenderer.hasRenderedAllSections(), Compat.countRenderedSections(mc));
 				long ms = wait.elapsedMs();
 				if (built || ms >= wait.waitMs) {
 					done.complete(finishChunks(mc, result, built, ms));
@@ -153,9 +154,9 @@ public final class ReloadActions {
 
 	private static JsonObject finishChunks(Minecraft mc, JsonObject result, boolean built, long ms) {
 		result.addProperty("allBuilt", built);
-		result.addProperty("sectionsAfter", mc.levelExtractor.countRenderedSections());
-		result.addProperty("compileQueue", mc.levelRenderer.sectionRenderDispatcher().getCompileQueueSize());
-		result.addProperty("statistics", mc.levelExtractor.sectionStatistics());
+		result.addProperty("sectionsAfter", Compat.countRenderedSections(mc));
+		result.addProperty("compileQueue", Compat.sectionCompileQueue(mc));
+		result.addProperty("statistics", Compat.sectionStatistics(mc));
 		result.addProperty("ms", ms);
 		return result;
 	}

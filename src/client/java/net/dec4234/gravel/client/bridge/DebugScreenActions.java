@@ -6,11 +6,13 @@ import net.dec4234.gravel.client.mixin.DebugScreenOverlayAccessor;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.DebugScreenOverlay;
+//? if >=1.21.9 {
 import net.minecraft.client.gui.components.debug.DebugEntryCategory;
 import net.minecraft.client.gui.components.debug.DebugScreenDisplayer;
 import net.minecraft.client.gui.components.debug.DebugScreenEntries;
 import net.minecraft.client.gui.components.debug.DebugScreenEntry;
 import net.minecraft.client.gui.components.debug.DebugScreenEntryList;
+//?}
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
@@ -49,12 +51,14 @@ public final class DebugScreenActions {
 		boolean reduced = mc.showOnlyReducedInfo();
 		DebugScreenOverlay overlay = mc.getDebugOverlay();
 		DebugScreenOverlayAccessor access = (DebugScreenOverlayAccessor) overlay;
-		DebugScreenEntryList enabled = mc.debugEntries;
 
 		// The overlay only updates its chunk cache while it is drawn. Do the same update here, so that the
 		// chunk values are correct also when the F3 screen is closed.
 		Entity camera = mc.getCameraEntity();
+		//? if >=26.1 {
 		ChunkPos pos = camera != null ? ChunkPos.containing(camera.blockPosition()) : null;
+		//?} else
+		/*ChunkPos pos = camera != null ? new ChunkPos(camera.blockPosition()) : null;*/
 		if (!Objects.equals(access.gravel$getLastPos(), pos)) {
 			access.gravel$setLastPos(pos);
 			overlay.clearChunkCache();
@@ -63,6 +67,8 @@ public final class DebugScreenActions {
 		LevelChunk clientChunk = access.gravel$getClientChunk();
 		LevelChunk serverChunk = serverChunk(access);
 
+		//? if >=1.21.9 {
+		DebugScreenEntryList enabled = mc.debugEntries;
 		JsonArray entries = new JsonArray();
 		JsonArray renderToggles = new JsonArray();
 		JsonArray notAllowed = new JsonArray();
@@ -132,7 +138,60 @@ public final class DebugScreenActions {
 			result.add("errors", errors);
 		}
 		return result;
+		//?} else {
+		/*// Before 1.21.9 the F3 screen has two fixed lists of lines: game information (left) and system (right).
+		// The overlay finds the crosshair targets only while it is drawn. Do the same here (20 blocks, as it does).
+		if (camera != null) {
+			access.gravel$setBlock(camera.pick(20.0, 0.0F, false));
+			access.gravel$setLiquid(camera.pick(20.0, 0.0F, true));
+		}
+		JsonArray entries = new JsonArray();
+		JsonArray errors = new JsonArray();
+		addLegacyEntry(entries, errors, "game", access::gravel$getGameInformation);
+		addLegacyEntry(entries, errors, "system", access::gravel$getSystemInformation);
+		JsonArray renderToggles = new JsonArray();
+		addToggle(renderToggles, "profiler_chart", overlay.showProfilerChart());
+		addToggle(renderToggles, "fps_charts", overlay.showFpsCharts());
+		addToggle(renderToggles, "network_charts", overlay.showNetworkCharts());
+
+		JsonObject result = new JsonObject();
+		result.addProperty("overlayVisible", overlay.showDebugScreen());
+		result.addProperty("reducedDebugInfo", reduced);
+		result.addProperty("serverChunkAvailable", serverChunk != null);
+		result.add("entries", entries);
+		result.add("renderToggles", renderToggles);
+		if (!errors.isEmpty()) {
+			result.add("errors", errors);
+		}
+		return result;
+		*///?}
 	}
+
+	//? if <1.21.9 {
+	/*private static void addLegacyEntry(JsonArray entries, JsonArray errors, String id,
+									   java.util.function.Supplier<List<String>> lines) {
+		try {
+			List<String> list = lines.get().stream().filter(l -> l != null && !l.isEmpty()).toList();
+			JsonObject o = new JsonObject();
+			o.addProperty("id", id);
+			o.addProperty("shown", true);
+			o.add("lines", toArray(list));
+			entries.add(o);
+		} catch (RuntimeException ex) {
+			JsonObject err = new JsonObject();
+			err.addProperty("id", id);
+			err.addProperty("error", ex.toString());
+			errors.add(err);
+		}
+	}
+
+	private static void addToggle(JsonArray toggles, String id, boolean shown) {
+		JsonObject toggle = new JsonObject();
+		toggle.addProperty("id", id);
+		toggle.addProperty("shown", shown);
+		toggles.add(toggle);
+	}
+	*///?}
 
 	/**
 	 * Gets the chunk at the player from the integrated server (singleplayer only). The overlay asks the server
@@ -164,6 +223,7 @@ public final class DebugScreenActions {
 		return a;
 	}
 
+	//? if >=1.21.9 {
 	/** Keeps the lines that one debug entry writes. */
 	private static final class Collector implements DebugScreenDisplayer {
 		final List<String> priority = new ArrayList<>();
@@ -194,4 +254,5 @@ public final class DebugScreenActions {
 			return priority.isEmpty() && lines.isEmpty() && groups.isEmpty();
 		}
 	}
+	//?}
 }

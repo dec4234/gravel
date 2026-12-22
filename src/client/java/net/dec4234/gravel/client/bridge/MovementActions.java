@@ -1,5 +1,6 @@
 package net.dec4234.gravel.client.bridge;
 
+import net.dec4234.gravel.client.compat.Compat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -198,7 +199,7 @@ public final class MovementActions {
 			String stop = null;
 			if (now != player) {
 				stop = "left_world";
-			} else if (mc.gui.screen() != null) {
+			} else if (Compat.screen(mc) != null) {
 				stop = "screen_opened";
 			} else if (distance != null && horizontal(start, now.position()) >= distance) {
 				stop = "distance";
@@ -219,7 +220,7 @@ public final class MovementActions {
 				result.addProperty("onGround", now.onGround());
 				result.addProperty("blocked", now.horizontalCollision);
 			}
-			Screen screen = mc.gui.screen();
+			Screen screen = Compat.screen(mc);
 			result.addProperty("screen", screen == null ? null : screen.getClass().getSimpleName());
 			return result;
 		});
@@ -289,7 +290,7 @@ public final class MovementActions {
 		return everyTick(mc, () -> hold(key, false), () -> {
 			long elapsed = (System.nanoTime() - t0) / 1_000_000;
 			LocalPlayer now = mc.player;
-			if (now != player || mc.gui.screen() != null) {
+			if (now != player || Compat.screen(mc) != null) {
 				hold(key, false);
 				result.addProperty("stoppedBy", now != player ? "left_world" : "screen_opened");
 				return finishJump(mc, result, start, peak[0], leftGround[0], elapsed);
@@ -382,7 +383,7 @@ public final class MovementActions {
 	/** The player, in a world with no screen open, so that movement keys act. */
 	static LocalPlayer requireControl(Minecraft mc) {
 		LocalPlayer player = InventoryActions.requirePlayer(mc);
-		Screen screen = mc.gui.screen();
+		Screen screen = Compat.screen(mc);
 		if (screen != null) {
 			throw new IllegalStateException("Screen " + screen.getClass().getSimpleName()
 					+ " is open, so the player can not move or act. Close it first (screen with action close).");

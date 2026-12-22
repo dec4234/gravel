@@ -1,6 +1,6 @@
 # gravel
 
-Claude code MCP for Minecraft 26.3 as a Fabric mod.
+Claude code MCP for Minecraft Java Edition as a Fabric mod. It supports Minecraft 1.21 to 26.3.
 
 This MCP is intended for rapid local development of Minecraft mods and server content, it should not be used on public servers.
 
@@ -19,6 +19,28 @@ Gravel has two parts:
 
 Build both with `./gradlew build`, then restart Claude Code in this folder and approve the `gravel` server.
 
+## Minecraft versions
+
+Gravel uses [Stonecutter](https://stonecutter.kikugie.dev/) to build one mod jar for each Minecraft version from
+one source tree. Each jar also works on the other versions in its range:
+
+| Build | Minecraft versions | Baritone (optional) | Game folder |
+|---|---|---|---|
+| `1.21.1` | 1.21, 1.21.1 | 1.11.3 | `versions/1.21.1/run` |
+| `1.21.4` | 1.21.4 | 1.13.1 | `versions/1.21.4/run` |
+| `1.21.8` | 1.21.6 to 1.21.8 | 1.15.0 | `versions/1.21.8/run` |
+| `1.21.11` | 1.21.11 | 1.17.0 | `versions/1.21.11/run` |
+| `26.1.2` | 26.1 to 26.1.2 | 1.18.0 | `versions/26.1.2/run` |
+| `26.3` | 26.3.x | 1.20.0 | `run` |
+
+- `launch_minecraft` has a `minecraft_version` parameter. The default is the version of the last launch, else 26.3.
+  With `project_dir`, the default is the build that supports `minecraft_version` in that project's `gradle.properties`.
+- `./gradlew build` builds and tests all versions. `./gradlew :1.21.1:build` builds one. `./gradlew :1.21.1:runClient` starts one.
+- The versions and their dependencies are in `stonecutter.properties.toml`.
+- The code in `src/` is written for 26.3. Code for older versions is in Stonecutter comments (`//? if <1.21.9 {`).
+  Most version differences are in `client/compat/Compat.java`. Some class renames are in `stonecutter.gradle.kts`.
+- Each version's unit tests also apply every mixin (`MixinAuditTest`), so a mixin target that is not in a version fails the build.
+
 To use Gravel in all projects, install it in user scope. The script builds the jar and runs `claude mcp add --scope user`:
 
 - Windows: `powershell -ExecutionPolicy Bypass -File install-mcp.ps1`
@@ -30,7 +52,7 @@ Tools:
 
 | Tool | What it does |
 |---|---|
-| `launch_minecraft` | Starts the dev client (optional `world` opens a save on start). Music is off unless `music: true` |
+| `launch_minecraft` | Starts the dev client (optional `world` opens a save on start, `minecraft_version` picks the version). Music is off unless `music: true` |
 | `stop_minecraft` | Quits the game |
 | `minecraft_status` | In world or not, screen, world name, player position and health |
 | `join_world` | Joins a singleplayer world (default `temp`). Creates it if missing (creative, cheats on). `recreate: true` deletes it and makes a new one |
@@ -86,6 +108,7 @@ see `client/bridge/SessionInfo.java` for where to add them.
 
 ## Pathfinding (optional)
 
-The path tools need [Baritone](https://github.com/cabaletta/baritone) (LGPL-3.0) **v1.20.0**. Gravel does not include it.
-Put [`baritone-api-fabric-1.20.0.jar`](https://github.com/cabaletta/baritone/releases/tag/v1.20.0) in `run/mods`.
+The path tools need [Baritone](https://github.com/cabaletta/baritone) (LGPL-3.0). Gravel does not include it.
+For 26.3, put [`baritone-api-fabric-1.20.0.jar`](https://github.com/cabaletta/baritone/releases/tag/v1.20.0) in `run/mods`.
+For the other versions, put the Baritone version from the table above in that version's `mods` folder (for example `versions/1.21.1/run/mods`).
 Without it, only the path tools fail. While Baritone moves the player, `move`, `jump`, `attack` and `use` fail: use `path_cancel` first.

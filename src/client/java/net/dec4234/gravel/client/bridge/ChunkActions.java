@@ -1,5 +1,6 @@
 package net.dec4234.gravel.client.bridge;
 
+import net.dec4234.gravel.client.compat.Compat;
 import com.google.gson.JsonObject;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.client.Minecraft;
@@ -28,8 +29,8 @@ public final class ChunkActions {
 		// Count the chunk columns they belong to, and the farthest one from the player.
 		LongOpenHashSet columns = new LongOpenHashSet();
 		int farthest = 0;
-		for (SectionRenderDispatcher.RenderSection section : renderer.visibleSections()) {
-			BlockPos origin = section.getRenderOrigin();
+		for (SectionRenderDispatcher.RenderSection section : Compat.visibleSections(mc)) {
+			BlockPos origin = Compat.renderOrigin(section);
 			int cx = origin.getX() >> 4;
 			int cz = origin.getZ() >> 4;
 			if (columns.add(((long) cx << 32) | (cz & 0xFFFFFFFFL))) {
@@ -40,7 +41,7 @@ public final class ChunkActions {
 		int effective = mc.options.getEffectiveRenderDistance();
 		JsonObject o = new JsonObject();
 		o.addProperty("renderedChunks", columns.size());
-		o.addProperty("renderedSections", renderer.visibleSections().size());
+		o.addProperty("renderedSections", Compat.visibleSections(mc).size());
 		o.addProperty("farthestRenderedChunkDistance", farthest);
 		o.addProperty("loadedChunks", mc.level.getChunkSource().getLoadedChunksCount());
 		o.addProperty("renderDistanceOption", mc.options.renderDistance().get());
@@ -49,7 +50,7 @@ public final class ChunkActions {
 		int side = 2 * effective + 1;
 		o.addProperty("chunksInRenderDistanceSquare", side * side);
 		o.addProperty("allSectionsRendered", renderer.hasRenderedAllSections());
-		o.addProperty("sectionCompileQueue", renderer.sectionRenderDispatcher().getCompileQueueSize());
+		o.addProperty("sectionCompileQueue", Compat.sectionCompileQueue(mc));
 		o.addProperty("playerChunkX", playerChunkX);
 		o.addProperty("playerChunkZ", playerChunkZ);
 		return o;

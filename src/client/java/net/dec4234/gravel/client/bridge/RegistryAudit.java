@@ -1,17 +1,31 @@
 package net.dec4234.gravel.client.bridge;
 
+import net.dec4234.gravel.client.compat.Compat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;
+//? if >=26.1 {
 import net.minecraft.client.renderer.block.BlockStateModelSet;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
-import net.minecraft.client.renderer.item.ItemStackRenderState;
-import net.minecraft.client.renderer.item.MissingItemModel;
-import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.client.resources.model.sprite.Material;
+//?} else if >1.21.4 {
+/*import net.minecraft.client.renderer.block.BlockModelShaper;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.block.model.BlockModelPart;
+import net.minecraft.client.renderer.block.model.BlockStateModel;
+*///?} else {
+/*import net.minecraft.client.renderer.block.BlockModelShaper;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.resources.model.BakedModel;
+*///?}
+//? if >1.21.1 {
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.item.MissingItemModel;
+//?}
+import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -100,7 +114,7 @@ final class RegistryAudit {
 				JsonArray missing = new JsonArray();
 				checkTranslation(language, block.getDescriptionId(), missing);
 				checkBlockModel(mc, id, block, missing);
-				checkLootTable(lootTables, block.getLootTable(), missing);
+				checkLootTable(lootTables, Compat.lootTable(block.getLootTable()), missing);
 				addIfMissing(problems, "block", id, missing);
 			}
 			checked.addProperty("block", n);
@@ -115,7 +129,7 @@ final class RegistryAudit {
 				n++;
 				JsonArray missing = new JsonArray();
 				checkTranslation(language, type.getDescriptionId(), missing);
-				checkLootTable(lootTables, type.getDefaultLootTable(), missing);
+				checkLootTable(lootTables, Compat.lootTable(type.getDefaultLootTable()), missing);
 				addIfMissing(problems, "entity_type", id, missing);
 			}
 			checked.addProperty("entity_type", n);
@@ -167,6 +181,7 @@ final class RegistryAudit {
 		}
 	}
 
+	//? if >1.21.1 {
 	/** Item model: the client item file (assets/NS/items/PATH.json) and the textures it uses. */
 	private static void checkItemModel(Minecraft mc, Item item, JsonArray missing) {
 		ItemStack stack = item.getDefaultInstance();
@@ -181,9 +196,11 @@ final class RegistryAudit {
 		}
 		try {
 			ItemStackRenderState state = new ItemStackRenderState();
+			//? if >1.21.4 {
 			mc.getItemModelResolver().updateForTopItem(state, stack, ItemDisplayContext.GUI, mc.level, null, 0);
-			Material.Baked particle = state.isEmpty() ? null : state.pickParticleMaterial(RandomSource.create(0));
-			if (particle != null && isMissing(particle.sprite())) {
+			//?} else
+			/*mc.getItemModelResolver().updateForTopItem(state, stack, ItemDisplayContext.GUI, false, mc.level, null, 0);*/
+			if (!state.isEmpty() && isMissing(particleSprite(state))) {
 				missing.add(issue("texture", "the item model for " + modelId + " uses the missing texture"));
 			}
 		} catch (RuntimeException ignored) {
@@ -191,10 +208,45 @@ final class RegistryAudit {
 		}
 	}
 
+	/** The particle texture of an item model, or null. */
+	private static TextureAtlasSprite particleSprite(ItemStackRenderState state) {
+		//? if >=26.1 {
+		Material.Baked particle = state.pickParticleMaterial(RandomSource.create(0));
+		return particle == null ? null : particle.sprite();
+		//?} else
+		/*return state.pickParticleIcon(RandomSource.create(0));*/
+	}
+	//?} else {
+	/*/^* Item model: the model file (assets/NS/models/item/PATH.json) and the textures it uses. ^/
+	private static void checkItemModel(Minecraft mc, Item item, JsonArray missing) {
+		ItemStack stack = item.getDefaultInstance();
+		Identifier modelId = BuiltInRegistries.ITEM.getKey(item);
+		try {
+			BakedModel model = mc.getItemRenderer().getModel(stack, mc.level, null, 0);
+			if (model == mc.getModelManager().getMissingModel()) {
+				missing.add(issue("item_model", "no item model for " + modelId + " (expected assets/"
+						+ modelId.getNamespace() + "/models/item/" + modelId.getPath() + ".json)"));
+			} else if (isMissing(model.getParticleIcon())) {
+				missing.add(issue("texture", "the item model for " + modelId + " uses the missing texture"));
+			}
+		} catch (RuntimeException ignored) {
+			// Some special item models need a world or an owner.
+		}
+	}
+	*///?}
+
 	/** Block model: a model for each block state (assets/NS/blockstates/PATH.json) and the textures on its faces. */
 	private static void checkBlockModel(Minecraft mc, Identifier id, Block block, JsonArray missing) {
+		//? if >=26.1 {
 		BlockStateModelSet models = mc.getModelManager().getBlockStateModelSet();
-		BlockStateModel missingModel = models.missingModel();
+		var missingModel = models.missingModel();
+		//?} else if >1.21.4 {
+		/*BlockModelShaper models = mc.getModelManager().getBlockModelShaper();
+		var missingModel = mc.getModelManager().getMissingBlockStateModel();
+		*///?} else {
+		/*BlockModelShaper models = mc.getModelManager().getBlockModelShaper();
+		var missingModel = mc.getModelManager().getMissingModel();
+		*///?}
 		List<BlockState> states = block.getStateDefinition().getPossibleStates();
 		int noModel = 0;
 		int noTexture = 0;
@@ -204,11 +256,14 @@ final class RegistryAudit {
 			if (state.getRenderShape() == RenderShape.INVISIBLE) {
 				continue;
 			}
-			BlockStateModel model = models.get(state);
+			//? if >=26.1 {
+			var model = models.get(state);
+			//?} else
+			/*var model = models.getBlockModel(state);*/
 			if (model == null || model == missingModel) {
 				noModel++;
 				firstNoModel = firstNoModel == null ? state.toString() : firstNoModel;
-			} else if (usesMissingTexture(model)) {
+			} else if (usesMissingTexture(model, state)) {
 				noTexture++;
 				firstNoTexture = firstNoTexture == null ? state.toString() : firstNoTexture;
 			}
@@ -223,7 +278,8 @@ final class RegistryAudit {
 		}
 	}
 
-	private static boolean usesMissingTexture(BlockStateModel model) {
+	//? if >=26.1 {
+	private static boolean usesMissingTexture(BlockStateModel model, BlockState state) {
 		if (isMissing(model.particleMaterial().sprite())) {
 			return true;
 		}
@@ -244,10 +300,51 @@ final class RegistryAudit {
 		}
 		return false;
 	}
+	//?} else if >1.21.4 {
+	/*private static boolean usesMissingTexture(BlockStateModel model, BlockState state) {
+		if (isMissing(model.particleIcon())) {
+			return true;
+		}
+		List<BlockModelPart> parts = new ArrayList<>();
+		model.collectParts(RandomSource.create(0), parts);
+		for (BlockModelPart part : parts) {
+			if (isMissing(part.particleIcon())) {
+				return true;
+			}
+			for (Direction d : Direction.values()) {
+				if (anyMissing(part.getQuads(d))) {
+					return true;
+				}
+			}
+			if (anyMissing(part.getQuads(null))) {
+				return true;
+			}
+		}
+		return false;
+	}
+	*///?} else {
+	/*private static boolean usesMissingTexture(BakedModel model, BlockState state) {
+		if (isMissing(model.getParticleIcon())) {
+			return true;
+		}
+		for (Direction d : Direction.values()) {
+			if (anyMissing(model.getQuads(state, d, RandomSource.create(0)))) {
+				return true;
+			}
+		}
+		return anyMissing(model.getQuads(state, null, RandomSource.create(0)));
+	}
+	*///?}
 
 	private static boolean anyMissing(List<BakedQuad> quads) {
 		for (BakedQuad quad : quads) {
-			if (isMissing(quad.materialInfo().sprite())) {
+			//? if >=26.1 {
+			TextureAtlasSprite sprite = quad.materialInfo().sprite();
+			//?} else if >1.21.4 {
+			/*TextureAtlasSprite sprite = quad.sprite();
+			*///?} else
+			/*TextureAtlasSprite sprite = quad.getSprite();*/
+			if (isMissing(sprite)) {
 				return true;
 			}
 		}
@@ -263,7 +360,7 @@ final class RegistryAudit {
 		if (lootTables == null || table.isEmpty()) {
 			return;
 		}
-		Identifier id = table.get().identifier();
+		Identifier id = Compat.id(table.get());
 		if (!lootTables.contains(id)) {
 			missing.add(issue("loot_table", "no loot table " + id + " (expected data/" + id.getNamespace()
 					+ "/loot_table/" + id.getPath() + ".json), so it drops nothing"));

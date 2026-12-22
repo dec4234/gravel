@@ -18,6 +18,8 @@ final class GameRuleNames {
 
 	private static final Map<String, String> LEGACY = new HashMap<>();
 	private static final Map<String, String> INVERTED = new HashMap<>();
+	/** New registry id to the old camelCase name, for Minecraft versions before 1.21.11. */
+	private static final Map<String, Resolved> BY_NEW_ID = new HashMap<>();
 
 	static {
 		legacy("announceAdvancements", "show_advancement_messages");
@@ -76,9 +78,9 @@ final class GameRuleNames {
 		legacy("tntExplosionDropDecay", "tnt_explosion_drop_decay");
 		legacy("universalAnger", "universal_anger");
 		legacy("waterSourceConversion", "water_source_conversion");
-		INVERTED.put("disableraids", "minecraft:raids");
-		INVERTED.put("disableelytramovementcheck", "minecraft:elytra_movement_check");
-		INVERTED.put("disableplayermovementcheck", "minecraft:player_movement_check");
+		inverted("disableRaids", "raids");
+		inverted("disableElytraMovementCheck", "elytra_movement_check");
+		inverted("disablePlayerMovementCheck", "player_movement_check");
 	}
 
 	private GameRuleNames() {
@@ -86,6 +88,30 @@ final class GameRuleNames {
 
 	private static void legacy(String oldName, String newPath) {
 		LEGACY.put(oldName.toLowerCase(Locale.ROOT), "minecraft:" + newPath);
+		BY_NEW_ID.putIfAbsent("minecraft:" + newPath, new Resolved(oldName, false));
+	}
+
+	private static void inverted(String oldName, String newPath) {
+		INVERTED.put(oldName.toLowerCase(Locale.ROOT), "minecraft:" + newPath);
+		BY_NEW_ID.putIfAbsent("minecraft:" + newPath, new Resolved(oldName, true));
+	}
+
+	/**
+	 * The old camelCase rule name, for Minecraft versions before 1.21.11 (they have no registry ids). Accepts old
+	 * names and new ids. The result is inverted if the new id has the opposite meaning of the old rule. A name that
+	 * is not in the table (for example a rule that a mod adds) is given back without the "minecraft:" namespace.
+	 */
+	static Resolved resolveLegacy(String name) {
+		String trimmed = name.trim();
+		String lower = trimmed.toLowerCase(Locale.ROOT);
+		if (LEGACY.containsKey(lower) || INVERTED.containsKey(lower)) {
+			return new Resolved(trimmed, false);
+		}
+		Resolved byId = BY_NEW_ID.get(lower.contains(":") ? lower : "minecraft:" + lower);
+		if (byId != null) {
+			return byId;
+		}
+		return new Resolved(trimmed.startsWith("minecraft:") ? trimmed.substring("minecraft:".length()) : trimmed, false);
 	}
 
 	/**

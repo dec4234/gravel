@@ -1,5 +1,6 @@
 package net.dec4234.gravel.client.bridge;
 
+import net.dec4234.gravel.client.compat.Compat;
 import com.google.gson.JsonObject;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
@@ -298,7 +299,7 @@ public final class WaitActions {
 	}
 
 	private static String screenName(Minecraft mc) {
-		Screen screen = mc.gui.screen();
+		Screen screen = Compat.screen(mc);
 		return screen == null ? null : screen.getClass().getSimpleName();
 	}
 

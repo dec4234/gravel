@@ -1,0 +1,40 @@
+# Settings for each Minecraft version that Gravel builds for.
+# Keys at the top are for all versions. A [version] table sets or overrides keys for that version.
+mod.id = "gravel"
+mod.version = "1.0.0"
+mod.group = "net.dec4234.gravel"
+
+deps.fabric_loader = "0.20.1"
+loomx.loom_version = "1.19-SNAPSHOT"
+
+["1.21.1"]
+# Minecraft versions in fabric.mod.json
+mod.mc_compat = ">=1.21 <=1.21.1"
+deps.fabric_api = "0.116.19+1.21.1"
+# Baritone API (optional pathfinding). Put the same Baritone jar in this version's run/mods.
+deps.baritone = "1.11.3"
+
+["1.21.4"]
+mod.mc_compat = "1.21.4"
+deps.fabric_api = "0.119.4+1.21.4"
+deps.baritone = "1.13.1"
+
+["1.21.8"]
+mod.mc_compat = ">=1.21.6 <=1.21.8"
+deps.fabric_api = "0.136.1+1.21.8"
+deps.baritone = "1.15.0"
+
+["1.21.11"]
+mod.mc_compat = "1.21.11"
+deps.fabric_api = "0.141.7+1.21.11"
+deps.baritone = "1.17.0"
+
+["26.1.2"]
+mod.mc_compat = ">=26.1 <=26.1.2"
+deps.fabric_api = "0.155.5+26.1.2"
+deps.baritone = "1.18.0"
+
+["26.3"]
+mod.mc_compat = "~26.3"
+deps.fabric_api = "0.166.2+26.3"
+deps.baritone = "1.20.0"

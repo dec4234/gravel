@@ -1,5 +1,6 @@
 package net.dec4234.gravel.client.bridge;
 
+import net.dec4234.gravel.client.compat.Compat;
 import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
@@ -28,9 +29,11 @@ public final class SessionInfo {
 	}
 
 	public static AuthMode mode(Minecraft mc) {
+		//? if >=1.21.9 {
 		if (mc.isOfflineDeveloperMode()) {
 			return AuthMode.OFFLINE;
 		}
+		//?}
 		return looksLikeRealToken(mc.getUser().getAccessToken()) ? AuthMode.ONLINE : AuthMode.OFFLINE;
 	}
 

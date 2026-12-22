@@ -10,6 +10,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
+//? if >1.21.4
 import net.minecraft.util.LenientJsonParser;
 
 import java.lang.reflect.InvocationTargetException;
@@ -363,7 +364,10 @@ public final class OptionsActions {
 
 		private static java.util.Optional<JsonElement> parseJson(String text) {
 			try {
+				//? if >1.21.4 {
 				return java.util.Optional.of(LenientJsonParser.parse(text));
+				//?} else
+				/*return java.util.Optional.of(com.google.gson.JsonParser.parseString(text));*/
 			} catch (RuntimeException e) {
 				return java.util.Optional.empty();
 			}

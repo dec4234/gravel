@@ -1,5 +1,6 @@
 package net.dec4234.gravel.client.bridge;
 
+import net.dec4234.gravel.client.compat.Compat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.dec4234.gravel.client.mixin.BossHealthOverlayAccessor;
@@ -43,11 +44,11 @@ public final class HudActions {
 		if (mc.player == null || mc.level == null) {
 			throw new IllegalStateException("Not in a world. Join a world first.");
 		}
-		Hud hud = mc.gui.hud;
+		Hud hud = Compat.hud(mc);
 		HudAccessor access = (HudAccessor) hud;
 
 		JsonObject result = new JsonObject();
-		result.addProperty("hudHidden", hud.isHidden());
+		result.addProperty("hudHidden", Compat.hudHidden(mc));
 
 		// The game keeps the last title and action bar text after they fade, so also tell if they show now.
 		JsonObject title = new JsonObject();
@@ -95,9 +96,18 @@ public final class HudActions {
 		Scoreboard scoreboard = mc.level.getScoreboard();
 		Objective objective = null;
 		PlayerTeam team = scoreboard.getPlayersTeam(mc.player.getScoreboardName());
+		//? if >=26.3 {
 		if (team != null && team.getColor().isPresent()) {
 			objective = scoreboard.getDisplayObjective(team.getColor().get().displaySlot());
 		}
+		//?} else {
+		/*if (team != null) {
+			DisplaySlot teamSlot = DisplaySlot.teamColorToSlot(team.getColor());
+			if (teamSlot != null) {
+				objective = scoreboard.getDisplayObjective(teamSlot);
+			}
+		}
+		*///?}
 		if (objective == null) {
 			objective = scoreboard.getDisplayObjective(DisplaySlot.SIDEBAR);
 		}

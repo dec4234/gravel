@@ -1,5 +1,6 @@
 package net.dec4234.gravel.client.bridge;
 
+import net.dec4234.gravel.client.compat.Compat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
@@ -27,7 +28,7 @@ public final class ChatLog {
 
 	public static void register() {
 		ClientReceiveMessageEvents.CHAT.register((message, signed, sender, boundType, timestamp) ->
-				add("chat", sender == null ? null : sender.name(), message));
+				add("chat", sender == null ? null : Compat.profileName(sender), message));
 		ClientReceiveMessageEvents.GAME.register((message, overlay) ->
 				add(overlay ? "actionbar" : "system", null, message));
 	}

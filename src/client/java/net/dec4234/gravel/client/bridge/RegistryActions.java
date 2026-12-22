@@ -1,5 +1,6 @@
 package net.dec4234.gravel.client.bridge;
 
+import net.dec4234.gravel.client.compat.Compat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;
@@ -125,11 +126,11 @@ public final class RegistryActions {
 	private static Map<Identifier, Registry<?>> registries(Minecraft mc) {
 		Map<Identifier, Registry<?>> out = new LinkedHashMap<>();
 		for (Registry<?> r : BuiltInRegistries.REGISTRY) {
-			out.put(r.key().identifier(), r);
+			out.put(Compat.id(r.key()), r);
 		}
 		if (mc.level != null) {
 			RegistryAccess access = mc.level.registryAccess();
-			access.registries().forEach(e -> out.putIfAbsent(e.key().identifier(), e.value()));
+			access.registries().forEach(e -> out.putIfAbsent(Compat.id(e.key()), e.value()));
 		}
 		return out;
 	}
@@ -176,12 +177,19 @@ public final class RegistryActions {
 				throw new IllegalArgumentException("Bad tag id: " + tag);
 			}
 			TagKey<T> tagKey = TagKey.create(key, tagId);
-			if (registry.get(tagKey).isEmpty()) {
-				throw new IllegalArgumentException("Unknown tag #" + tagId + " in registry " + key.identifier());
+			//? if >1.21.1 {
+			boolean known = registry.get(tagKey).isPresent();
+			//?} else
+			/*boolean known = registry.getTag(tagKey).isPresent();*/
+			if (!known) {
+				throw new IllegalArgumentException("Unknown tag #" + tagId + " in registry " + Compat.id(key));
 			}
 			registry.getTagOrEmpty(tagKey).forEach(members::add);
 		} else {
+			//? if >1.21.1 {
 			registry.keySet().forEach(id -> registry.get(id).ifPresent(members::add));
+			//?} else
+			/*registry.keySet().forEach(id -> registry.getHolder(id).ifPresent(members::add));*/
 		}
 
 		record Match<T>(String id, String name, Holder<T> holder, int rank) {
@@ -192,7 +200,7 @@ public final class RegistryActions {
 			if (k.isEmpty()) {
 				continue;
 			}
-			String id = k.get().identifier().toString();
+			String id = Compat.id(k.get()).toString();
 			String name = displayName(holder.value());
 			if (BlockGroups.matches(id, filter) || (name != null && BlockGroups.matches(name, filter))) {
 				matches.add(new Match<>(id, name, holder, rank(id, filter)));
@@ -216,7 +224,7 @@ public final class RegistryActions {
 		}
 
 		JsonObject o = new JsonObject();
-		o.addProperty("registry", key.identifier().toString());
+		o.addProperty("registry", Compat.id(key).toString());
 		if (tag != null && !tag.isBlank()) {
 			o.addProperty("tag", tag);
 		}

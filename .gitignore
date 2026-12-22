@@ -41,3 +41,7 @@ replay_*.log
 
 # fabric-loader-junit writes its log here when tests run
 /logs/
+
+# stonecutter (per-version build output and game folders)
+
+versions/

@@ -1,8 +1,8 @@
 package net.dec4234.gravel.client.bridge;
 
+import net.dec4234.gravel.client.compat.Compat;
 import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 
 /** Chat actions: open the chat screen, send chat or commands, and read received chat. */
@@ -19,15 +19,7 @@ public final class ChatActions {
 	private static JsonObject openChat(Minecraft mc, JsonObject params) {
 		requireInWorld(mc);
 		String text = params.has("text") ? params.get("text").getAsString() : "";
-		ChatComponent.ChatMethod method = text.startsWith("/")
-				? ChatComponent.ChatMethod.COMMAND : ChatComponent.ChatMethod.MESSAGE;
-		if (text.isEmpty()) {
-			mc.gui.openChatScreen(method);
-		} else {
-			// The command method already shows the "/" prefix, so do not add it twice.
-			String body = method == ChatComponent.ChatMethod.COMMAND ? text.substring(1) : text;
-			mc.gui.openChatAndAddText(method, body);
-		}
+		Compat.openChat(mc, text);
 		JsonObject o = new JsonObject();
 		o.addProperty("opened", true);
 		return o;

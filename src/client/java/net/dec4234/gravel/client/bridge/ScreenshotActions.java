@@ -1,11 +1,11 @@
 package net.dec4234.gravel.client.bridge;
 
+import net.dec4234.gravel.client.compat.Compat;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
-import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.screens.Screen;
 
 import java.nio.file.Files;
@@ -55,19 +55,18 @@ public final class ScreenshotActions {
 	private static CompletableFuture<JsonObject> screenshot(Minecraft mc, JsonObject params) {
 		boolean hideHud = params.has("hide_hud") && params.get("hide_hud").getAsBoolean();
 		CompletableFuture<JsonObject> result = new CompletableFuture<>();
-		Hud hud = mc.gui.hud;
-		if (!hideHud || hud.isHidden()) {
+		if (!hideHud || Compat.hudHidden(mc)) {
 			capture(mc, hideHud, result);
 			return result;
 		}
-		hud.toggle();
+		Compat.toggleHud(mc);
 		PENDING.add(new PendingCapture(HIDE_HUD_FRAMES, result, () -> {
 			try {
 				capture(mc, true, result);
 			} finally {
 				// The capture copies the frame now, so the HUD can come back before the copy is read.
-				if (hud.isHidden()) {
-					hud.toggle();
+				if (Compat.hudHidden(mc)) {
+					Compat.toggleHud(mc);
 				}
 			}
 		}));
@@ -75,8 +74,8 @@ public final class ScreenshotActions {
 		result.orTimeout(HIDE_HUD_TIMEOUT_SECONDS, TimeUnit.SECONDS).whenComplete((r, e) -> {
 			if (e != null) {
 				mc.execute(() -> {
-					if (PENDING.removeIf(p -> p.result == result) && hud.isHidden()) {
-						hud.toggle();
+					if (PENDING.removeIf(p -> p.result == result) && Compat.hudHidden(mc)) {
+						Compat.toggleHud(mc);
 					}
 				});
 			}
@@ -85,13 +84,13 @@ public final class ScreenshotActions {
 	}
 
 	private static void capture(Minecraft mc, boolean hudHidden, CompletableFuture<JsonObject> result) {
-		RenderTarget target = mc.gameRenderer.mainRenderTarget();
-		Screen screen = mc.gui.screen();
+		RenderTarget target = Compat.mainRenderTarget(mc);
+		Screen screen = Compat.screen(mc);
 		String screenName = screen == null ? null : screen.getClass().getSimpleName();
 		int guiWidth = mc.getWindow().getGuiScaledWidth();
 		int guiHeight = mc.getWindow().getGuiScaledHeight();
 		// The copy from the GPU is done later. The game gives the image to this callback when it is ready.
-		Screenshot.takeScreenshot(target, image -> {
+		Compat.takeScreenshot(target, image -> {
 			try (NativeImage img = image) {
 				Path file = Files.createTempFile("gravel-screenshot", ".png");
 				try {

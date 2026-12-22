@@ -22,7 +22,10 @@ public abstract class MinecraftMixin {
 	}
 
 	/** Tells the screenshot action that a frame is done, so it can wait for a frame with no HUD. */
+	//? if >=26.1 {
 	@Inject(method = "renderFrame", at = @At("TAIL"))
+	//?} else
+	/*@Inject(method = "runTick", at = @At("TAIL"))*/
 	private void gravel$frameDone(boolean advanceGameTime, CallbackInfo ci) {
 		ScreenshotActions.onFrame((Minecraft) (Object) this);
 	}

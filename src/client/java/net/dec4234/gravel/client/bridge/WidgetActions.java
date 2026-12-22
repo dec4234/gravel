@@ -1,5 +1,6 @@
 package net.dec4234.gravel.client.bridge;
 
+import net.dec4234.gravel.client.compat.Compat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -9,11 +10,13 @@ import net.dec4234.gravel.client.mixin.ScreenAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractContainerWidget;
-import net.minecraft.client.gui.components.AbstractScrollArea;
 import net.minecraft.client.gui.components.AbstractSelectionList;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractStringWidget;
+//? if >=1.21.4 {
 import net.minecraft.client.gui.components.AbstractTextAreaWidget;
+//?} else
+/*import net.minecraft.client.gui.components.AbstractScrollWidget;*/
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Checkbox;
 import net.minecraft.client.gui.components.CycleButton;
@@ -30,8 +33,6 @@ import net.minecraft.client.gui.components.tabs.TabNavigationBar;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.util.FormattedCharSequence;
 
 import java.util.ArrayList;
@@ -67,7 +68,7 @@ public final class WidgetActions {
 	// ---------------------------------------------------------------- tree
 
 	/** One element of the screen tree. The index stays the same between calls while the screen is the same. */
-	private record Node(int index, GuiEventListener element, Node parent, List<AbstractScrollArea> scrollAreas,
+	private record Node(int index, GuiEventListener element, Node parent, List<GuiEventListener> scrollAreas,
 						AbstractSelectionList<?> ownerList) {
 	}
 
@@ -87,7 +88,7 @@ public final class WidgetActions {
 		return out;
 	}
 
-	private static void visit(GuiEventListener element, Node parent, List<AbstractScrollArea> scrollAreas,
+	private static void visit(GuiEventListener element, Node parent, List<GuiEventListener> scrollAreas,
 							  AbstractSelectionList<?> ownerList, List<Node> out, Set<Object> seen) {
 		if (!seen.add(element)) {
 			return;
@@ -95,10 +96,10 @@ public final class WidgetActions {
 		Node node = new Node(out.size(), element, parent, scrollAreas, ownerList);
 		out.add(node);
 		if (element instanceof ContainerEventHandler container) {
-			List<AbstractScrollArea> inner = scrollAreas;
-			if (element instanceof AbstractScrollArea area) {
+			List<GuiEventListener> inner = scrollAreas;
+			if (Compat.isScrollArea(element)) {
 				inner = new ArrayList<>(scrollAreas);
-				inner.add(area);
+				inner.add(element);
 			}
 			AbstractSelectionList<?> owner = element instanceof AbstractSelectionList<?> list ? list : null;
 			for (GuiEventListener child : List.copyOf(container.children())) {
@@ -121,7 +122,10 @@ public final class WidgetActions {
 		if (e instanceof TabButton) return "tab";
 		if (e instanceof AbstractButton) return "button";
 		if (e instanceof AbstractStringWidget) return "text";
+		//? if >=1.21.4 {
 		if (e instanceof AbstractTextAreaWidget) return "text_area";
+		//?} else
+		/*if (e instanceof AbstractScrollWidget) return "text_area";*/
 		if (e instanceof AbstractSelectionList<?>) return "list";
 		if (e instanceof TabNavigationBar) return "tab_bar";
 		if (e instanceof AbstractContainerWidget || e instanceof ContainerEventHandler) return "container";
@@ -168,7 +172,7 @@ public final class WidgetActions {
 		if (cx < 0 || cy < 0 || cx >= screen.width || cy >= screen.height) {
 			return false;
 		}
-		for (AbstractScrollArea area : node.scrollAreas()) {
+		for (GuiEventListener area : node.scrollAreas()) {
 			ScreenRectangle a = area.getRectangle();
 			if (cy < a.top() || cy >= a.bottom()) {
 				return false;
@@ -229,11 +233,11 @@ public final class WidgetActions {
 			o.addProperty("selected", tab.isSelected());
 		} else if (e instanceof AbstractSelectionList<?> list) {
 			o.addProperty("entries", list.children().size());
-			o.addProperty("scroll", list.scrollAmount());
-			o.addProperty("maxScroll", list.maxScrollAmount());
-		} else if (e instanceof AbstractScrollArea area && area.maxScrollAmount() > 0) {
-			o.addProperty("scroll", area.scrollAmount());
-			o.addProperty("maxScroll", area.maxScrollAmount());
+			o.addProperty("scroll", Compat.scrollAmount(list));
+			o.addProperty("maxScroll", Compat.maxScrollAmount(list));
+		} else if (Compat.isScrollArea(e) && Compat.maxScrollAmount(e) > 0) {
+			o.addProperty("scroll", Compat.scrollAmount(e));
+			o.addProperty("maxScroll", Compat.maxScrollAmount(e));
 		} else if (node.ownerList() != null) {
 			o.addProperty("selected", node.ownerList().getSelected() == e);
 		}
@@ -284,7 +288,7 @@ public final class WidgetActions {
 	private static JsonObject readScreen(Minecraft mc, JsonObject params) {
 		boolean includeHidden = flag(params, "include_hidden");
 		boolean interactiveOnly = flag(params, "interactive_only");
-		Screen screen = mc.gui.screen();
+		Screen screen = Compat.screen(mc);
 		if (screen == null) {
 			JsonObject o = new JsonObject();
 			o.add("screen", null);
@@ -327,7 +331,7 @@ public final class WidgetActions {
 	// ---------------------------------------------------------------- interact_widget
 
 	private static JsonObject interactWidget(Minecraft mc, JsonObject params) throws Exception {
-		Screen screen = mc.gui.screen();
+		Screen screen = Compat.screen(mc);
 		if (screen == null) {
 			throw new IllegalStateException("No screen is open. Open a screen first (screen with action open, or press_key e).");
 		}
@@ -356,7 +360,7 @@ public final class WidgetActions {
 					+ "or focus, not '" + action + "'");
 		}
 
-		Screen now = mc.gui.screen();
+		Screen now = Compat.screen(mc);
 		o.addProperty("screen", now == null ? null : className(now));
 		if (now == screen) {
 			if (target != null) {
@@ -434,13 +438,13 @@ public final class WidgetActions {
 
 	/** Scrolls the lists and scroll areas around the element until its center shows. */
 	private static void scrollIntoView(Screen screen, Node node) {
-		for (AbstractScrollArea area : node.scrollAreas()) {
+		for (GuiEventListener area : node.scrollAreas()) {
 			ScreenRectangle a = area.getRectangle();
 			ScreenRectangle r = node.element().getRectangle();
 			int cy = r.top() + r.height() / 2;
 			if (cy < a.top() || cy >= a.bottom()) {
 				// setScrollAmount clamps the value and moves the entries of the area.
-				area.setScrollAmount(area.scrollAmount() + (cy - (a.top() + a.height() / 2.0)));
+				Compat.setScrollAmount(area, Compat.scrollAmount(area) + (cy - (a.top() + a.height() / 2.0)));
 			}
 		}
 		if (!inView(screen, node)) {
@@ -477,7 +481,7 @@ public final class WidgetActions {
 		scrollIntoView(screen, target);
 		double[] p = clickPoint(target);
 		boolean handled = mouseClick(mc, screen, target, p[0], p[1], button);
-		if (doubleClick && mc.gui.screen() == screen) {
+		if (doubleClick && Compat.screen(mc) == screen) {
 			handled |= mouseClick(mc, screen, target, p[0], p[1], button, true);
 		}
 		o.addProperty("x", p[0]);
@@ -498,12 +502,11 @@ public final class WidgetActions {
 					+ target.index() + ". " + (top == null ? "Nothing takes the click there."
 					: "It goes to " + className(top) + (label(top) == null ? "" : " '" + label(top) + "'") + "."));
 		}
-		MouseButtonEvent event = new MouseButtonEvent(x, y, new MouseButtonInfo(button, 0));
-		boolean handled = screen.mouseClicked(event, doubleClick);
+		boolean handled = Compat.mouseClicked(screen, x, y, button, 0, doubleClick);
 		// The click can open another screen. The release then goes to the screen that is open, as with a real mouse.
-		Screen now = mc.gui.screen();
+		Screen now = Compat.screen(mc);
 		if (now != null) {
-			now.mouseReleased(event);
+			Compat.mouseReleased(now, x, y, button, 0);
 			now.afterMouseAction();
 		}
 		return handled;
@@ -557,7 +560,7 @@ public final class WidgetActions {
 		int clicks = 0;
 		while (!matches(cycle.getMessage().getString(), valueText(cycle.getValue()), value)) {
 			seen.add(valueText(cycle.getValue()));
-			if (clicks >= MAX_CYCLE_CLICKS || mc.gui.screen() != screen) {
+			if (clicks >= MAX_CYCLE_CLICKS || Compat.screen(mc) != screen) {
 				break;
 			}
 			double[] p = clickPoint(target);
@@ -591,7 +594,7 @@ public final class WidgetActions {
 				}
 				if (!found) {
 					access.gravel$setValue(original);
-					slider.onRelease(new MouseButtonEvent(0, 0, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)));
+					Compat.releaseSlider(slider, 0, 0);
 					throw new IllegalArgumentException("Slider " + target.index() + " does not show '" + value
 							+ "' at any position. It shows '" + slider.getMessage().getString() + "'. Pass fraction (0-1) "
 							+ "to set the position.");
@@ -602,7 +605,7 @@ public final class WidgetActions {
 		}
 		// The release applies values that some sliders keep until the mouse lets go.
 		ScreenRectangle r = slider.getRectangle();
-		slider.onRelease(new MouseButtonEvent(r.left(), r.top(), new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)));
+		Compat.releaseSlider(slider, r.left(), r.top());
 		o.addProperty("fraction", access.gravel$getValue());
 	}
 
@@ -642,12 +645,12 @@ public final class WidgetActions {
 		// Minecraft uses positive for the wheel going up. Here positive goes down the list.
 		boolean handled = screen.mouseScrolled(x, y, 0, -amount);
 		o.addProperty("handled", handled);
-		AbstractScrollArea area = target == null ? null
-				: target.element() instanceof AbstractScrollArea a ? a
+		GuiEventListener area = target == null ? null
+				: Compat.isScrollArea(target.element()) ? target.element()
 				: target.scrollAreas().isEmpty() ? null : target.scrollAreas().get(target.scrollAreas().size() - 1);
 		if (area != null) {
-			o.addProperty("scroll", area.scrollAmount());
-			o.addProperty("maxScroll", area.maxScrollAmount());
+			o.addProperty("scroll", Compat.scrollAmount(area));
+			o.addProperty("maxScroll", Compat.maxScrollAmount(area));
 		}
 	}
 

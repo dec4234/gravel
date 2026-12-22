@@ -19,6 +19,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -82,6 +83,19 @@ public final class GravelMcpServer {
 
 	// ---------------------------------------------------------------- tools
 
+	/** The help text of the minecraft_version parameter, with the versions that this Gravel project builds for. */
+	private String minecraftVersionHelp() {
+		List<String> versions = launcher.versions();
+		if (versions.isEmpty()) {
+			return "Not supported: this Gravel project builds only one Minecraft version.";
+		}
+		return "Minecraft version to run: " + String.join(", ", versions) + ". Default: the version of the last launch, "
+				+ "else " + launcher.defaultVersion() + ". Each version has its own game folder (run/ for "
+				+ launcher.defaultVersion() + ", versions/<version>/run/ for the others) with its own worlds and mods. "
+				+ "With project_dir, the Gravel build for this version is added to that project. The default there is "
+				+ "the build that supports minecraft_version in the project's gradle.properties.";
+	}
+
 	private void registerTools() {
 		add(new Tool("launch_minecraft",
 				"Start the Minecraft dev client (gradlew runClient) with the Gravel mod loaded, and wait until the mod "
@@ -91,7 +105,8 @@ public final class GravelMcpServer {
 						+ "Gradle project: runClient then runs there, and Gravel is added with -Dfabric.addMods, so the "
 						+ "mod project needs no changes (it must have Fabric API on its runtime classpath). After a code "
 						+ "change, call again with rebuild=true: this stops the game, builds the project, starts the "
-						+ "game again and joins the last world or server again.",
+						+ "game again and joins the last world or server again. Gravel builds for several Minecraft "
+						+ "versions: choose one with minecraft_version.",
 				Schema.object()
 						.prop("world", "string", "Name of an existing singleplayer world (save folder) to open on start. "
 								+ "With rebuild, the default is the last world or server. Optional.")
@@ -99,6 +114,7 @@ public final class GravelMcpServer {
 						.prop("project_dir", "string", "Folder of the Gradle project whose runClient to use, for example "
 								+ "the mod under test. Default: the project of the last launch, else the Gravel project. "
 								+ "Logs and saves are then in <project_dir>/run.")
+						.prop("minecraft_version", "string", minecraftVersionHelp())
 						.prop("rebuild", "boolean", "Stop the game, build the project (gradlew assemble), start it again "
 								+ "and join the last world or server again. If the build fails, the compile errors are "
 								+ "returned and the game is not started. Default false.")
@@ -112,7 +128,8 @@ public final class GravelMcpServer {
 							Schema.optString(args, "world"),
 							Schema.optBool(args, "music", false),
 							project,
-							Schema.optBool(args, "rebuild", false));
+							Schema.optBool(args, "rebuild", false),
+							Schema.optString(args, "minecraft_version"));
 					return launcher.launch(options, Duration.ofSeconds(Schema.optInt(args, "timeout_seconds", 600)));
 				}));
 
@@ -136,6 +153,9 @@ public final class GravelMcpServer {
 					String mods = Schema.optString(args, "mods");
 					JsonObject result = new JsonObject();
 					result.addProperty("launcherProcessAlive", launcher.isProcessAlive());
+					if (launcher.minecraftVersion() != null) {
+						result.addProperty("launcherMinecraftVersion", launcher.minecraftVersion());
+					}
 					boolean up = bridge.isUp();
 					result.addProperty("bridgeReachable", up);
 					if (up) {

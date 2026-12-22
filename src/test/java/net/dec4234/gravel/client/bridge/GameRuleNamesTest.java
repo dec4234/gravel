@@ -28,4 +28,14 @@ class GameRuleNamesTest {
 		assertEquals("true", GameRuleNames.value(raids, "FALSE"));
 		assertEquals("true", GameRuleNames.value(GameRuleNames.resolve("keepInventory"), "true"));
 	}
+
+	@Test
+	void legacyResolveFindsOldNames() {
+		assertEquals(new GameRuleNames.Resolved("doDaylightCycle", false), GameRuleNames.resolveLegacy("doDaylightCycle"));
+		assertEquals(new GameRuleNames.Resolved("doDaylightCycle", false), GameRuleNames.resolveLegacy("minecraft:advance_time"));
+		assertEquals(new GameRuleNames.Resolved("keepInventory", false), GameRuleNames.resolveLegacy("keep_inventory"));
+		assertEquals(new GameRuleNames.Resolved("disableRaids", true), GameRuleNames.resolveLegacy("raids"));
+		assertEquals(new GameRuleNames.Resolved("disableRaids", false), GameRuleNames.resolveLegacy("disableRaids"));
+		assertEquals(new GameRuleNames.Resolved("myModRule", false), GameRuleNames.resolveLegacy("myModRule"));
+	}
 }
