@@ -31,6 +31,7 @@ one source tree. Each jar also works on the other versions in its range:
 | `1.21.8` | 1.21.6 to 1.21.8 | 1.15.0 | `versions/1.21.8/run` |
 | `1.21.11` | 1.21.11 | 1.17.0 | `versions/1.21.11/run` |
 | `26.1.2` | 26.1 to 26.1.2 | 1.18.0 | `versions/26.1.2/run` |
+| `26.2` | 26.2.x | 1.19.0 | `versions/26.2/run` |
 | `26.3` | 26.3.x | 1.20.0 | `run` |
 
 - `launch_minecraft` has a `minecraft_version` parameter. The default is the version of the last launch, else 26.3.

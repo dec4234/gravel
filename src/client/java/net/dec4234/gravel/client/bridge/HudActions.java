@@ -96,7 +96,7 @@ public final class HudActions {
 		Scoreboard scoreboard = mc.level.getScoreboard();
 		Objective objective = null;
 		PlayerTeam team = scoreboard.getPlayersTeam(mc.player.getScoreboardName());
-		//? if >=26.3 {
+		//? if >=26.2 {
 		if (team != null && team.getColor().isPresent()) {
 			objective = scoreboard.getDisplayObjective(team.getColor().get().displaySlot());
 		}

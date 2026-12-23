@@ -34,6 +34,11 @@ mod.mc_compat = ">=26.1 <=26.1.2"
 deps.fabric_api = "0.155.5+26.1.2"
 deps.baritone = "1.18.0"
 
+["26.2"]
+mod.mc_compat = "~26.2"
+deps.fabric_api = "0.161.2+26.2"
+deps.baritone = "1.19.0"
+
 ["26.3"]
 mod.mc_compat = "~26.3"
 deps.fabric_api = "0.166.2+26.3"

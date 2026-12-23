@@ -117,7 +117,7 @@ public final class Compat {
 
 	/** The open screen, or null. */
 	public static Screen screen(Minecraft mc) {
-		//? if >=26.3 {
+		//? if >=26.2 {
 		return mc.gui.screen();
 		//?} else
 		/*return mc.screen;*/
@@ -125,7 +125,7 @@ public final class Compat {
 
 	/** True while a loading overlay (the resource loading screen) covers the game. */
 	public static boolean loadingOverlay(Minecraft mc) {
-		//? if >=26.3 {
+		//? if >=26.2 {
 		return mc.gui.overlay() != null;
 		//?} else
 		/*return mc.getOverlay() != null;*/
@@ -133,7 +133,7 @@ public final class Compat {
 
 	/** Opens a screen. Null closes the open screen. */
 	public static void setScreen(Minecraft mc, Screen screen) {
-		//? if >=26.3 {
+		//? if >=26.2 {
 		mc.gui.setScreen(screen);
 		//?} else
 		/*mc.setScreen(screen);*/
@@ -145,7 +145,7 @@ public final class Compat {
 	 */
 	public static void openChat(Minecraft mc, String text) {
 		boolean command = text.startsWith("/");
-		//? if >=26.3 {
+		//? if >=26.2 {
 		ChatComponent.ChatMethod method = command ? ChatComponent.ChatMethod.COMMAND : ChatComponent.ChatMethod.MESSAGE;
 		if (text.isEmpty()) {
 			mc.gui.openChatScreen(method);
@@ -163,7 +163,7 @@ public final class Compat {
 
 	/** The object that draws the HUD (title, action bar, boss bars, tab list). */
 	public static Hud hud(Minecraft mc) {
-		//? if >=26.3 {
+		//? if >=26.2 {
 		return mc.gui.hud;
 		//?} else
 		/*return mc.gui;*/
@@ -171,7 +171,7 @@ public final class Compat {
 
 	/** True if the HUD is hidden (F1). */
 	public static boolean hudHidden(Minecraft mc) {
-		//? if >=26.3 {
+		//? if >=26.2 {
 		return mc.gui.hud.isHidden();
 		//?} else
 		/*return mc.options.hideGui;*/
@@ -179,7 +179,7 @@ public final class Compat {
 
 	/** Hides or shows the HUD, like F1. */
 	public static void toggleHud(Minecraft mc) {
-		//? if >=26.3 {
+		//? if >=26.2 {
 		mc.gui.hud.toggle();
 		//?} else
 		/*mc.options.hideGui = !mc.options.hideGui;*/
@@ -394,7 +394,7 @@ public final class Compat {
 
 	/** The frame buffer of the game window. */
 	public static RenderTarget mainRenderTarget(Minecraft mc) {
-		//? if >=26.3 {
+		//? if >=26.2 {
 		return mc.gameRenderer.mainRenderTarget();
 		//?} else
 		/*return mc.getMainRenderTarget();*/
@@ -418,7 +418,7 @@ public final class Compat {
 
 	/** The chunk sections drawn in the last frame (the "C:" value on the F3 screen). */
 	public static List<SectionRenderDispatcher.RenderSection> visibleSections(Minecraft mc) {
-		//? if >=26.3 {
+		//? if >=26.2 {
 		return mc.levelRenderer.visibleSections();
 		//?} else if >1.21.1 {
 		/*return mc.levelRenderer.getVisibleSections();
@@ -428,7 +428,7 @@ public final class Compat {
 
 	/** The number of chunk sections waiting to be built. */
 	public static int sectionCompileQueue(Minecraft mc) {
-		//? if >=26.3 {
+		//? if >=26.2 {
 		return mc.levelRenderer.sectionRenderDispatcher().getCompileQueueSize();
 		//?} else if >1.21.4 {
 		/*return mc.levelRenderer.getSectionRenderDispatcher().getCompileQueueSize();
@@ -438,7 +438,7 @@ public final class Compat {
 
 	/** The number of chunk sections that are built and drawn. */
 	public static int countRenderedSections(Minecraft mc) {
-		//? if >=26.3 {
+		//? if >=26.2 {
 		return mc.levelExtractor.countRenderedSections();
 		//?} else
 		/*return mc.levelRenderer.countRenderedSections();*/
@@ -446,7 +446,7 @@ public final class Compat {
 
 	/** Builds all chunk sections again (like F3+A). */
 	public static void reloadAllChunks(Minecraft mc) {
-		//? if >=26.3 {
+		//? if >=26.2 {
 		mc.levelExtractor.allChanged();
 		//?} else
 		/*mc.levelRenderer.allChanged();*/
@@ -454,7 +454,7 @@ public final class Compat {
 
 	/** The chunk section line of the F3 screen. */
 	public static String sectionStatistics(Minecraft mc) {
-		//? if >=26.3 {
+		//? if >=26.2 {
 		return mc.levelExtractor.sectionStatistics();
 		//?} else
 		/*return mc.levelRenderer.getSectionStatistics();*/

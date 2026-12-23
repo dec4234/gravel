@@ -16,8 +16,8 @@ stonecutter parameters {
         regex(current.parsed < "26.1") {
             replace("\\bContainerInput\\b", "ClickType", "\\bClickType\\b", "ContainerInput")
         }
-        // 26.3 moved the HUD out of Gui into the new Hud class
-        regex(current.parsed < "26.3") {
+        // 26.2 moved the HUD out of Gui into the new Hud class
+        regex(current.parsed < "26.2") {
             replace("\\bHud\\b", "Gui", "\\bGui\\b", "Hud")
         }
     }

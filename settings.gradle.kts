@@ -19,7 +19,7 @@ plugins {
 stonecutter {
     create(rootProject) {
         // The Minecraft versions Gravel builds for. The settings of each are in stonecutter.properties.toml.
-        versions("1.21.1", "1.21.4", "1.21.8", "1.21.11", "26.1.2", "26.3")
+        versions("1.21.1", "1.21.4", "1.21.8", "1.21.11", "26.1.2", "26.2", "26.3")
         // The version that the code in src/ is written for in git
         vcsVersion = "26.3"
     }
