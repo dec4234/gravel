@@ -43,3 +43,8 @@ deps.baritone = "1.19.0"
 mod.mc_compat = "~26.3"
 deps.fabric_api = "0.166.2+26.3"
 deps.baritone = "1.20.0"
+
+["26.4"]
+mod.mc_compat = "~26.4"
+deps.fabric_api = "0.169.4+26.4"
+deps.baritone = "1.21.0"

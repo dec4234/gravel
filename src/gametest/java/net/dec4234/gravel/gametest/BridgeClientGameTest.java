@@ -9,6 +9,7 @@ import net.dec4234.gravel.client.bridge.BridgeServer;
 import net.dec4234.gravel.client.bridge.WorldActions;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -40,6 +41,9 @@ public class BridgeClientGameTest implements FabricClientGameTest {
 		chatActionsNeedAWorld(context);
 		joinWorldCreatesNewWorld(context);
 		joinSameWorldAgainDoesNothing(context);
+		if (FabricLoader.getInstance().isModLoaded("baritone")) {
+			pathToCurrentColumn(context);
+		}
 		sendCommandAndReadFeedback(context);
 		sendChatMessage(context);
 		openChatScreen(context);
@@ -55,6 +59,17 @@ public class BridgeClientGameTest implements FabricClientGameTest {
 	}
 
 	// ---------------------------------------------------------------- steps
+
+	private void pathToCurrentColumn(ClientGameTestContext context) {
+		JsonObject position = action(context, "path_status", new JsonObject()).getAsJsonObject("position");
+		JsonObject goal = new JsonObject();
+		goal.addProperty("x", Math.floor(position.get("x").getAsDouble()));
+		goal.addProperty("z", Math.floor(position.get("z").getAsDouble()));
+		goal.addProperty("wait_ms", 3000);
+		JsonObject result = action(context, "path_to", goal);
+		check("at_goal".equals(result.get("state").getAsString()), "Baritone reached current column " + result);
+		action(context, "path_cancel", new JsonObject());
+	}
 
 	private void healthAndActionList(ClientGameTestContext context) {
 		JsonObject health = get(context, "/health");
@@ -188,12 +203,15 @@ public class BridgeClientGameTest implements FabricClientGameTest {
 		JsonObject opened = action(context, "open_inventory", new JsonObject());
 		check(string(opened, "screen") != null, "a screen opened: " + opened);
 
-		// Hotbar slot 0 is menu slot 36 in the player inventory menu.
-		checkEquals(10, slotCount(context, 36), "stone in hotbar before the move");
+		// The 26.4 creative inventory omits the five crafting slots.
+		JsonObject inventory = action(context, "read_inventory", new JsonObject());
+		int hotbar = inventory.get("slotCount").getAsInt() == 42 ? 31 : 36;
+		int main = hotbar - 27;
+		checkEquals(10, slotCount(context, hotbar), "stone in hotbar before the move " + inventory);
 
 		JsonObject move = new JsonObject();
-		move.addProperty("from", 36);
-		move.addProperty("to", 9);
+		move.addProperty("from", hotbar);
+		move.addProperty("to", main);
 		move.addProperty("count", 4);
 		JsonObject moved = action(context, "move_item", move);
 		checkEquals(6, moved.getAsJsonObject("from").get("count").getAsInt(), "items left in from slot");
@@ -202,12 +220,12 @@ public class BridgeClientGameTest implements FabricClientGameTest {
 
 		// Move the whole stack, with a raw click pair.
 		JsonObject click = new JsonObject();
-		click.addProperty("slot", 36);
+		click.addProperty("slot", hotbar);
 		action(context, "click_slot", click);
-		click.addProperty("slot", 9);
+		click.addProperty("slot", main);
 		JsonObject placed = action(context, "click_slot", click);
 		checkEquals(10, placed.getAsJsonObject("slotNow").get("count").getAsInt(), "stacks merged by clicks");
-		checkEquals(0, slotCount(context, 36), "hotbar slot empty");
+		checkEquals(0, slotCount(context, hotbar), "hotbar slot empty");
 
 		context.waitFor(mc -> mc.player.getInventory().getItem(9).getCount() == 10, 100);
 

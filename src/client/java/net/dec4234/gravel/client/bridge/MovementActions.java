@@ -114,7 +114,7 @@ public final class MovementActions {
 
 	/** Sets the view direction at once, with no smooth turn between the old and new direction. */
 	static void turn(LocalPlayer player, float yaw, float pitch) {
-		float p = Mth.clamp(pitch, -90f, 90f);
+		float p = Math.clamp(pitch, -90f, 90f);
 		player.setYRot(yaw);
 		player.setXRot(p);
 		player.yRotO = yaw;

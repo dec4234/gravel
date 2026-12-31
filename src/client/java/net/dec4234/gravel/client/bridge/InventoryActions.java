@@ -33,6 +33,7 @@ import java.util.Locale;
  * <p>Slot numbers are menu slot indexes. For the player inventory (survival and the creative
  * "Survival Inventory" tab) they are: 0 crafting result, 1-4 crafting grid, 5-8 armor
  * (head to feet), 9-35 main inventory, 36-44 hotbar, 45 offhand.
+ * In 26.4 the open creative tab omits the first five slots, shifting the others down by five.
  */
 public final class InventoryActions {
 	/** The slot id that vanilla uses for a click outside the window (drops the carried item). */
@@ -199,12 +200,20 @@ public final class InventoryActions {
 	// ---------------------------------------------------------------- helpers
 
 	private static void click(AbstractContainerScreen<?> screen, int slotId, int button, ContainerInput input) {
-		Slot slot = null;
 		if (slotId != OUTSIDE) {
 			checkSlot(screen.getMenu(), slotId);
-			slot = screen.getMenu().getSlot(slotId);
 		}
-		((AbstractContainerScreenInvoker) screen).gravel$slotClicked(slot, slotId, button, input);
+		Slot slot = slotId == OUTSIDE ? null : screen.getMenu().getSlot(slotId);
+		var invoker = (AbstractContainerScreenInvoker) screen;
+		//? if >=26.4 {
+		/*// Outside clicks have no slot. Otherwise use the screen's own widget, including creative slots.
+		var widget = slot == null ? null : invoker.gravel$slotGroups().stream()
+				.flatMap(group -> group.children().stream())
+				.filter(candidate -> candidate.slot() == slot)
+				.findFirst().orElseThrow(() -> new IllegalArgumentException("No widget for slot " + slotId));
+		invoker.gravel$slotClicked(widget, slotId, button, input);
+		*///?} else
+		invoker.gravel$slotClicked(slot, slotId, button, input);
 	}
 
 	private static void checkSlot(AbstractContainerMenu menu, int slotId) {

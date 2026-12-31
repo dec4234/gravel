@@ -3,6 +3,13 @@ package net.dec4234.gravel.client.bridge;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.dec4234.gravel.client.mixin.DebugScreenOverlayAccessor;
+//? if >=26.4 {
+/*import net.dec4234.gravel.client.compat.Compat;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
+import net.minecraft.client.gui.components.debug.DebugCustomRenderer;
+import net.minecraft.client.gui.components.debug.DebugFact;
+import net.minecraft.client.gui.components.debug.DebugGroup;
+*///?}
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.DebugScreenOverlay;
@@ -73,10 +80,15 @@ public final class DebugScreenActions {
 		JsonArray renderToggles = new JsonArray();
 		JsonArray notAllowed = new JsonArray();
 		JsonArray errors = new JsonArray();
+		//? if >=26.4 {
+		/*for (var e : BuiltInClientRegistries.DEBUG_SCREEN_ENTRY.entrySet()) {
+			Identifier id = e.getKey().identifier();
+		*///?} else {
 		for (Map.Entry<Identifier, DebugScreenEntry> e : DebugScreenEntries.allEntries().entrySet()) {
 			Identifier id = e.getKey();
+		//?}
 			DebugScreenEntry entry = e.getValue();
-			boolean shown = enabled.isCurrentlyEnabled(id);
+			boolean shown = enabled.isCurrentlyEnabled(e.getKey());
 			if (onlyShown && !shown) {
 				continue;
 			}
@@ -88,7 +100,7 @@ public final class DebugScreenActions {
 				// Renderer entries draw in the world (hitboxes, chunk borders) and have no text.
 				JsonObject toggle = new JsonObject();
 				toggle.addProperty("id", id.toString());
-				toggle.addProperty("status", enabled.getStatus(id).getSerializedName());
+				toggle.addProperty("status", enabled.getStatus(e.getKey()).getSerializedName());
 				toggle.addProperty("shown", shown);
 				renderToggles.add(toggle);
 				continue;
@@ -109,7 +121,7 @@ public final class DebugScreenActions {
 			}
 			JsonObject o = new JsonObject();
 			o.addProperty("id", id.toString());
-			o.addProperty("status", enabled.getStatus(id).getSerializedName());
+			o.addProperty("status", enabled.getStatus(e.getKey()).getSerializedName());
 			o.addProperty("shown", shown);
 			if (!out.priority.isEmpty()) {
 				o.add("priorityLines", toArray(out.priority));
@@ -228,12 +240,36 @@ public final class DebugScreenActions {
 	private static final class Collector implements DebugScreenDisplayer {
 		final List<String> priority = new ArrayList<>();
 		final List<String> lines = new ArrayList<>();
-		final Map<Identifier, List<String>> groups = new LinkedHashMap<>();
 
 		@Override
 		public void addPriorityLine(String line) {
 			priority.add(line);
 		}
+
+		//? if >=26.4 {
+		/*final Map<String, List<String>> groups = new LinkedHashMap<>();
+
+		@Override
+		public void addToGroup(DebugGroup group, Collection<String> groupLines) {
+			groups.computeIfAbsent(group.title().getString(), g -> new ArrayList<>()).addAll(groupLines);
+		}
+
+		@Override
+		public void addToGroup(DebugGroup group, String line) {
+			addToGroup(group, List.of(line));
+		}
+
+		@Override
+		public void addFactToGroup(DebugGroup group, String label, java.util.function.Consumer<DebugFact> writer) {
+			addToGroup(group, Compat.debugFact(label, writer));
+		}
+
+		@Override
+		public void addToGroup(DebugGroup group, DebugCustomRenderer renderer) {
+			// Graphical overlays have no text to collect.
+		}
+		*///?} else {
+		final Map<Identifier, List<String>> groups = new LinkedHashMap<>();
 
 		@Override
 		public void addLine(String line) {
@@ -249,6 +285,7 @@ public final class DebugScreenActions {
 		public void addToGroup(Identifier group, String line) {
 			groups.computeIfAbsent(group, g -> new ArrayList<>()).add(line);
 		}
+		//?}
 
 		boolean isEmpty() {
 			return priority.isEmpty() && lines.isEmpty() && groups.isEmpty();

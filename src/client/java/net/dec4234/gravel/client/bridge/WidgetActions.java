@@ -153,7 +153,7 @@ public final class WidgetActions {
 	/** Not hidden, and no parent is hidden. */
 	private static boolean shown(Node node) {
 		for (Node n = node; n != null; n = n.parent()) {
-			if (n.element() instanceof AbstractWidget w && !w.visible) {
+			if (n.element() instanceof AbstractWidget w && !Compat.isVisible(w)) {
 				return false;
 			}
 		}

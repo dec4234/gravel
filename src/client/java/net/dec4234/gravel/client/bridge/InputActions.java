@@ -351,7 +351,7 @@ public final class InputActions {
 			o.addProperty("label", f.getMessage().getString());
 			o.addProperty("value", valueOf(f));
 			o.addProperty("focused", f.isFocused());
-			o.addProperty("visible", f.visible);
+			o.addProperty("visible", Compat.isVisible(f));
 			o.addProperty("active", f.isActive());
 			if (f instanceof EditBox box) {
 				o.addProperty("editable", box.canConsumeInput());

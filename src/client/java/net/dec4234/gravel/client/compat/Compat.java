@@ -6,6 +6,7 @@ import net.dec4234.gravel.client.mixin.KeyboardHandlerInvoker;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.storage.loot.LootTable;
 import java.util.Optional;
@@ -205,6 +206,13 @@ public final class Compat {
 		*///?}
 	}
 
+	public static boolean isVisible(AbstractWidget widget) {
+		//? if >=26.4 {
+		/*return widget.isVisible();
+		*///?} else
+		return widget.visible;
+	}
+
 	/** Sends one keyboard key down or up event, the same way the window does for a real key. */
 	public static void keyPress(Minecraft mc, InputConstants.Key key, boolean down, int modifiers) {
 		int action = down ? InputConstants.PRESS : InputConstants.RELEASE;
@@ -213,6 +221,9 @@ public final class Compat {
 		// SDL: the key value is the scancode.
 		int scancode = key.getValue();
 		int keycode = SDLKeyboard.SDL_GetKeyFromScancode(scancode, (short) modifiers, true);
+		//? if >=26.4 {
+		/*keyboard.gravel$keyPress(mc.getWindow().handle(), action, new KeyEvent(scancode, keycode, modifiers, false));
+		*///?} else
 		keyboard.gravel$keyPress(mc.getWindow().handle(), action, new KeyEvent(scancode, keycode, modifiers));
 		//?} else if >=1.21.9 {
 		/*// GLFW: the key value is the key code.
@@ -452,9 +463,21 @@ public final class Compat {
 		/*mc.levelRenderer.allChanged();*/
 	}
 
+	//? if >=26.4 {
+	/*public static String debugFact(String label, java.util.function.Consumer<net.minecraft.client.gui.components.debug.DebugFact> writer) {
+		var fact = new net.minecraft.client.gui.components.debug.DebugFact();
+		writer.accept(fact);
+		return label + ": " + fact.result().getString();
+	}
+	*///?}
+
 	/** The chunk section line of the F3 screen. */
 	public static String sectionStatistics(Minecraft mc) {
-		//? if >=26.2 {
+		//? if >=26.4 {
+		/*var stats = new java.util.StringJoiner(", ");
+		mc.levelExtractor.sectionStatistics((label, writer) -> stats.add(debugFact(label, writer)));
+		return stats.toString();
+		*///?} else if >=26.2 {
 		return mc.levelExtractor.sectionStatistics();
 		//?} else
 		/*return mc.levelRenderer.getSectionStatistics();*/

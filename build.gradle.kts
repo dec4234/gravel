@@ -8,6 +8,8 @@ plugins {
 }
 
 val mcVersion: String = sc.current.version
+// Temporary 26.4 port pending https://github.com/cabaletta/baritone/pull/5199
+val baritoneOwner = if (mcVersion == "26.4") "MMZaini" else "cabaletta"
 val obfuscated: Boolean = sc.current.parsed < "26"
 val requiredJava: JavaVersion = if (sc.current.parsed >= "26.1") JavaVersion.VERSION_25 else JavaVersion.VERSION_21
 /** The client game test API is in Fabric API since 1.21.4. */
@@ -26,7 +28,7 @@ repositories {
             artifact("[organisation]/[module]/releases/download/v[revision]/[module]-api-fabric-[revision].[ext]")
         }
         metadataSources { artifact() }
-        content { includeModule("cabaletta", "baritone") }
+        content { includeModule(baritoneOwner, "baritone") }
     }
 }
 
@@ -102,8 +104,11 @@ dependencies {
     // Baritone (pathfinding) is optional at runtime: put the same jar in run/mods to use the path tools.
     // Gravel only compiles against its API and does not bundle it (Baritone is LGPL-3.0).
     // The jar uses intermediary names, so it must be remapped on obfuscated versions.
-    add(if (obfuscated) "modClientCompileOnly" else "clientCompileOnly",
-        "cabaletta:baritone:${sc.properties["deps.baritone"]}")
+    val baritone = "$baritoneOwner:baritone:${sc.properties["deps.baritone"]}"
+    add(if (obfuscated) "modClientCompileOnly" else "clientCompileOnly", baritone)
+    if (mcVersion == "26.4") {
+        add("gametestRuntimeOnly", baritone)
+    }
 
     // Unit tests. fabric-loader-junit runs tests inside a Fabric Loader environment,
     // so Minecraft classes (and mixins) can load.

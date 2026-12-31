@@ -367,7 +367,9 @@ public final class GravelMcpServer {
 						+ "control, see mode), hotbar (select hotbar slot 0-8 like a number key; returns the item now "
 						+ "in the hand). move and click need an open container screen (screen open inventory). Player "
 						+ "inventory slots: 0 crafting result, 1-4 crafting grid, 5-8 armor (head to feet), 9-35 main "
-						+ "inventory, 36-44 hotbar, 45 offhand. Other containers list their own slots first, then the "
+						+ "inventory, 36-44 hotbar, 45 offhand. The open creative inventory in 26.4 omits crafting "
+						+ "slots (0-3 armor, 4-30 main, 31-39 hotbar, 40 offhand). Use read with include_empty "
+						+ "to check slot numbers. Other containers list their own slots first, then the "
 						+ "player's.",
 				Schema.object()
 						.prop("action", "string", "read (default), move, click or hotbar.")
