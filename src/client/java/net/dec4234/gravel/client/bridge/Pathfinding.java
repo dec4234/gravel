@@ -12,8 +12,8 @@ import java.util.function.Supplier;
 
 /**
  * Pathfinding tools (path_to, mine, follow and others). They use the Baritone mod, which is optional. This class
- * has no Baritone types, so it is safe to load when Baritone is not installed. {@link BaritoneActions} has the code
- * that calls Baritone.
+ * has no Baritone types, so it is safe to load when Baritone is not installed. BaritoneActions has the code
+ * that calls Baritone. The build leaves it out for Minecraft versions that Baritone does not support yet.
  */
 public final class Pathfinding {
 	public static final String MOD_ID = "baritone";
@@ -22,23 +22,28 @@ public final class Pathfinding {
 	/** The longest wait_ms. The bridge stops each call after 30 s. */
 	static final int MAX_WAIT_MS = 20_000;
 
-	/** Gives a message when Baritone is moving the player, else null. Set by {@link BaritoneActions}. */
+	/** Gives a message when Baritone is moving the player, else null. Set by BaritoneActions. */
 	private static volatile Supplier<String> busy = () -> null;
 
 	private Pathfinding() {
 	}
 
 	public static void registerAll(ActionRegistry registry) {
+		//? if baritone {
 		if (FabricLoader.getInstance().isModLoaded(MOD_ID)) {
 			BaritoneActions.registerAll(registry);
-		} else {
-			for (String name : ACTIONS) {
-				registry.register(name, (mc, params) -> {
-					throw new IllegalStateException("Baritone is not installed, so pathfinding is not available. Put "
-							+ "baritone-api-fabric-<version>.jar (for this Minecraft version) in run/mods and restart "
-							+ "the game.");
-				});
-			}
+			return;
+		}
+		String reason = "Baritone is not installed, so pathfinding is not available. Put "
+				+ "baritone-api-fabric-<version>.jar (for this Minecraft version) in run/mods and restart the game.";
+		//?} else {
+		/*String reason = "Pathfinding is not available: Baritone does not support this Minecraft version yet. Use "
+				+ "move, look and teleport, or launch a different minecraft_version.";
+		*///?}
+		for (String name : ACTIONS) {
+			registry.register(name, (mc, params) -> {
+				throw new IllegalStateException(reason);
+			});
 		}
 	}
 

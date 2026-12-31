@@ -1,6 +1,6 @@
 # gravel
 
-Claude code MCP for Minecraft Java Edition as a Fabric mod. It supports Minecraft 1.21 to 26.4.
+Claude code MCP for Minecraft Java Edition as a Fabric mod. It supports Minecraft 1.21 to 26.4.1.
 
 This MCP is intended for rapid local development of Minecraft mods and server content, it should not be used on public servers.
 
@@ -33,7 +33,8 @@ one source tree. Each jar also works on the other versions in its range:
 | `26.1.2` | 26.1 to 26.1.2 | 1.18.0 | `versions/26.1.2/run` |
 | `26.2` | 26.2.x | 1.19.0 | `versions/26.2/run` |
 | `26.3` | 26.3.x | 1.20.0 | `run` |
-| `26.4` | 26.4.x | 1.21.0 (unofficial) | `versions/26.4/run` |
+| `26.4` | 26.4 | 1.21.0 (unofficial) | `versions/26.4/run` |
+| `26.4.1` | 26.4.1 and later 26.4.x | Not available yet | `versions/26.4.1/run` |
 
 - `launch_minecraft` has a `minecraft_version` parameter. The default is the version of the last launch, else 26.3.
   With `project_dir`, the default is the build that supports `minecraft_version` in that project's `gradle.properties`.
@@ -113,5 +114,6 @@ see `client/bridge/SessionInfo.java` for where to add them.
 The path tools need [Baritone](https://github.com/cabaletta/baritone) (LGPL-3.0). Gravel does not include it.
 For 26.3, put [`baritone-api-fabric-1.20.0.jar`](https://github.com/cabaletta/baritone/releases/tag/v1.20.0) in `run/mods`.
 For 26.4, put [MMZaini's unofficial `baritone-api-fabric-1.21.0.jar`](https://github.com/MMZaini/baritone/releases/tag/v1.21.0) in `versions/26.4/run/mods`. Gravel uses this build pending [upstream support](https://github.com/cabaletta/baritone/pull/5199).
+For 26.4.1, Baritone is not ready, so Gravel turns off the path tools in that build. They give an error that says so. Do not put a Baritone jar in `versions/26.4.1/run/mods`.
 For the other versions, put the Baritone version from the table above in that version's `mods` folder (for example `versions/1.21.1/run/mods`).
 Without it, only the path tools fail. While Baritone moves the player, `move`, `jump`, `attack` and `use` fail: use `path_cancel` first.

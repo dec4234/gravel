@@ -234,6 +234,10 @@ class MinecraftLauncherTest {
 		assertFalse(MinecraftLauncher.inRange("1.21.2", ">=1.21 <=1.21.1"));
 		assertTrue(MinecraftLauncher.inRange("26.3.1", "~26.3"));
 		assertFalse(MinecraftLauncher.inRange("26.30", "~26.3"));
+		assertFalse(MinecraftLauncher.inRange("26.4", ">=26.4.1 ~26.4"));
+		assertTrue(MinecraftLauncher.inRange("26.4.1", ">=26.4.1 ~26.4"));
+		assertTrue(MinecraftLauncher.inRange("26.4.2", ">=26.4.1 ~26.4"));
+		assertFalse(MinecraftLauncher.inRange("26.5", ">=26.4.1 ~26.4"));
 		assertTrue(MinecraftLauncher.inRange("1.21.4", "1.21.4"));
 		assertFalse(MinecraftLauncher.inRange("1.21.5", "1.21.4"));
 		assertTrue(MinecraftLauncher.compareVersions("1.21.10", "1.21.9") > 0);

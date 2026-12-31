@@ -1135,7 +1135,8 @@ public final class GravelMcpServer {
 				+ "path_status to wait more.";
 
 		add(new Tool("path_to",
-				"Walk the player to a place with Baritone pathfinding (needs the Baritone mod in run/mods). Baritone "
+				"Walk the player to a place with Baritone pathfinding (needs the Baritone mod in run/mods; "
+						+ "not available for Minecraft 26.4.1 yet). Baritone "
 						+ "finds a path and walks, jumps, swims, climbs and (if its settings allow) breaks and places "
 						+ "blocks. Goal: x, y and z (y is the feet level, one above the ground block), with an "
 						+ "optional radius; x and z only (any height); y only (a height); or block (the nearest block "

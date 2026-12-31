@@ -41,9 +41,11 @@ public class BridgeClientGameTest implements FabricClientGameTest {
 		chatActionsNeedAWorld(context);
 		joinWorldCreatesNewWorld(context);
 		joinSameWorldAgainDoesNothing(context);
+		//? if baritone {
 		if (FabricLoader.getInstance().isModLoaded("baritone")) {
 			pathToCurrentColumn(context);
 		}
+		//?}
 		sendCommandAndReadFeedback(context);
 		sendChatMessage(context);
 		openChatScreen(context);

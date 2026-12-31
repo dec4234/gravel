@@ -10,6 +10,8 @@ plugins {
 val mcVersion: String = sc.current.version
 // Temporary 26.4 port pending https://github.com/cabaletta/baritone/pull/5199
 val baritoneOwner = if (mcVersion == "26.4") "MMZaini" else "cabaletta"
+/** Null if Baritone does not support this Minecraft version yet. Then the path tools only give an error. */
+val baritoneVersion: String? = sc.properties.getOrNull("deps.baritone")
 val obfuscated: Boolean = sc.current.parsed < "26"
 val requiredJava: JavaVersion = if (sc.current.parsed >= "26.1") JavaVersion.VERSION_25 else JavaVersion.VERSION_21
 /** The client game test API is in Fabric API since 1.21.4. */
@@ -18,6 +20,11 @@ val hasClientGameTests: Boolean = sc.current.parsed >= "1.21.4"
 group = sc.properties["mod.group"]
 version = "${sc.properties["mod.version"]}+$mcVersion"
 base.archivesName = sc.properties["mod.id"]
+
+// For the `//? if baritone {` conditions in the code
+stonecutter {
+    constants["baritone"] = baritoneVersion != null
+}
 
 repositories {
     // Baritone has no Maven repository, so get the API jar from its GitHub release.
@@ -104,10 +111,12 @@ dependencies {
     // Baritone (pathfinding) is optional at runtime: put the same jar in run/mods to use the path tools.
     // Gravel only compiles against its API and does not bundle it (Baritone is LGPL-3.0).
     // The jar uses intermediary names, so it must be remapped on obfuscated versions.
-    val baritone = "$baritoneOwner:baritone:${sc.properties["deps.baritone"]}"
-    add(if (obfuscated) "modClientCompileOnly" else "clientCompileOnly", baritone)
-    if (mcVersion == "26.4") {
-        add("gametestRuntimeOnly", baritone)
+    if (baritoneVersion != null) {
+        val baritone = "$baritoneOwner:baritone:$baritoneVersion"
+        add(if (obfuscated) "modClientCompileOnly" else "clientCompileOnly", baritone)
+        if (mcVersion == "26.4") {
+            add("gametestRuntimeOnly", baritone)
+        }
     }
 
     // Unit tests. fabric-loader-junit runs tests inside a Fabric Loader environment,
@@ -116,6 +125,13 @@ dependencies {
     testImplementation(platform("org.junit:junit-bom:5.13.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+// BaritoneActions is the only class that uses the Baritone API.
+if (baritoneVersion == null) {
+    sourceSets.named("client") {
+        java.exclude("**/BaritoneActions.java")
+    }
 }
 
 // Let the tests see the client source set (the bridge code lives there).

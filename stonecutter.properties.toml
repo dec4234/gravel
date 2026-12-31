@@ -12,6 +12,7 @@ loomx.loom_version = "1.19-SNAPSHOT"
 mod.mc_compat = ">=1.21 <=1.21.1"
 deps.fabric_api = "0.116.19+1.21.1"
 # Baritone API (optional pathfinding). Put the same Baritone jar in this version's run/mods.
+# A version without this key has no path tools.
 deps.baritone = "1.11.3"
 
 ["1.21.4"]
@@ -45,6 +46,12 @@ deps.fabric_api = "0.166.2+26.3"
 deps.baritone = "1.20.0"
 
 ["26.4"]
-mod.mc_compat = "~26.4"
+mod.mc_compat = "26.4"
 deps.fabric_api = "0.169.4+26.4"
 deps.baritone = "1.21.0"
+
+["26.4.1"]
+# 26.4.1 and later 26.4.x
+mod.mc_compat = ">=26.4.1 ~26.4"
+deps.fabric_api = "0.170.1+26.4.1"
+# Baritone is not ready for 26.4.1. Without deps.baritone, the build leaves out the Baritone code.
